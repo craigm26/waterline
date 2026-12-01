@@ -39,7 +39,9 @@ struct CaltransCamera: Identifiable, Hashable {
             "embarcadero", "marina", "harbor", "pier", "slough", "delta",
             "levee", "channel", "pocket", "natomas", "dumbarton", "san mateo",
             "golden gate", "bayshore", "tunnel", "underpass", "alemany", "cesar chavez",
-            "fdr", "west side", "brooklyn", "manhattan", "hudson", "east river", "101", "280", "80", "5"
+            "fdr", "west side", "brooklyn", "manhattan", "hudson", "east river", "101", "280", "80", "5",
+            "pch", "topanga", "malibu", "sepulveda", "ballona", "palisades", "eaton", "altadena",
+            "la river", "arroyo", "dominguez", "compton", "710", "110", "405", "210", "10"
         ]
         return tokens.contains(where: { s.contains($0) })
     }

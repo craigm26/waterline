@@ -195,6 +195,40 @@
     "lon": -71.05,
     "lat": 42.36
    }
+  },
+  {
+   "id": "los-angeles",
+   "name": "Los Angeles Basin",
+   "state": "CA",
+   "epsg": 26911,
+   "bbox": [
+    -118.68,
+    33.7,
+    -118.04,
+    34.28
+   ],
+   "pad_deg": 0.15,
+   "hazards": [
+    "rain",
+    "debris-flow",
+    "river",
+    "tide",
+    "surge"
+   ],
+   "why": "Steep San Gabriel and Santa Monica Mountain canyons shed intense winter rain across post-fire burn scars (Palisades, Eaton, Franklin, Sandy, Bridge) into concrete channels, Sepulveda Basin, Whittier Narrows Dam (USACE DSAC-1), and tide-locked coastal plains from Venice to Long Beach.",
+   "caveat": "Caveat: engineered concrete channels, debris basins, and highway K-rails are narrower than a 10 m grid; always check live NWS Los Angeles/Oxnard (LOX) alerts, USGS gauges, and Caltrans D7 / LACDPW closures alongside terrain elevation.",
+   "landmark": {
+    "name": "LA River at Sepulveda Basin",
+    "lon": -118.4667,
+    "lat": 34.1617
+   },
+   "group_bbox": [
+    -118.95,
+    33.65,
+    -117.65,
+    34.5
+   ],
+   "group_bbox_why": "Covers Los Angeles County coastal canyons, San Fernando and San Gabriel valleys, LA River, Ballona Creek, Dominguez Channel, Whittier Narrows, and foothill wildfire burn scars."
   }
  ]
 }

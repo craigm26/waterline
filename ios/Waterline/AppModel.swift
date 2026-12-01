@@ -16,6 +16,11 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     static let quickPlaces: [QuickPlace] = [
+        QuickPlace(id: "la", name: "Los Angeles", lat: 34.0522, lon: -118.2437),
+        QuickPlace(id: "palisades", name: "Palisades / PCH", lat: 34.0450, lon: -118.5500),
+        QuickPlace(id: "eaton", name: "Altadena / Eaton", lat: 34.1897, lon: -118.1312),
+        QuickPlace(id: "sepulveda", name: "Sepulveda Basin", lat: 34.1680, lon: -118.4750),
+        QuickPlace(id: "longbeach", name: "Long Beach / Ballona", lat: 33.7701, lon: -118.1937),
         QuickPlace(id: "sf", name: "San Francisco", lat: 37.7636, lon: -122.4148),
         QuickPlace(id: "sac", name: "Sacramento", lat: 38.5816, lon: -121.4944),
         QuickPlace(id: "oak", name: "Oakland", lat: 37.8044, lon: -122.2712),
@@ -31,6 +36,8 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var gpsAccuracyM: Double?
     @Published var pinned: CLLocationCoordinate2D?
     @Published var report: SpotReport?
+    @Published var activeAlerts: [NWSAlert] = []
+    @Published var laIntel: LAFloodIntel.Summary?
     @Published var loading = false
     @Published var locationDenied = false
     @Published var arScenarioID: String?
@@ -76,12 +83,15 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let t = target else { return }
         if !force, let last = reportedAt, Geo.distance(last, t) < 40 { return }
         reportedAt = t
+        laIntel = LAFloodIntel.summary(at: t)
         job?.cancel()
         loading = true
         job = Task {
             let r = await SpotReport.build(at: t)
             guard !Task.isCancelled else { return }
             report = r
+            activeAlerts = r.alerts
+            laIntel = r.laIntel
             loading = false
             if arScenarioID == nil || !r.scenarios.contains(where: { $0.id == arScenarioID }) {
                 arScenarioID = r.scenarios.first(where: { $0.depthFt != nil && !$0.isStressTest })?.id ?? r.scenarios.first?.id

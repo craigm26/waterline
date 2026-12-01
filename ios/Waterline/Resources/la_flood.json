@@ -1,0 +1,544 @@
+{
+  "schema": "waterline.la_flood.v1",
+  "region_name": "Los Angeles County & Greater Basin",
+  "la_county_bbox": {
+    "min_lat": 33.65,
+    "max_lat": 34.55,
+    "min_lon": -118.96,
+    "max_lon": -117.60
+  },
+  "system_summary": {
+    "agency": "Los Angeles County Flood Control District (LACDPW / LACFCD)",
+    "debris_basins": "175–189 debris basins",
+    "major_dams": "14–15 major flood-control dams",
+    "open_channels": "~480–500 miles of open channels",
+    "storm_drains": "~3,300–3,400 miles of underground storm drains",
+    "debris_flow_guidance": {
+      "fresh_scar_in_per_hr": 0.5,
+      "fresh_scar_note": "Fresh burn scars (<1 yr, e.g., May 2026 Sandy Fire): debris-flow initiation begins around 0.50 in/hr (15-min bursts of 0.15–0.25 in).",
+      "maturing_scar_in_per_hr": 0.75,
+      "maturing_scar_note": "Maturing 1–2 yr scars (Jan 2025 Palisades & Eaton, Dec 2024 Franklin): primary sliding threshold ~0.75–0.90 in/hr; 1.0–2.25 in/hr triggers fast-moving boulder/mud slurries.",
+      "source": "USGS Post-Fire Debris-Flow Assessments, NWS LOX & LACDPW"
+    }
+  },
+  "watersheds": [
+    {
+      "id": "la-river",
+      "name": "Los Angeles River",
+      "kind": "Engineered Channel",
+      "lat": 34.0360,
+      "lon": -118.2270,
+      "length_mi": "51 mi",
+      "drainage_sq_mi": "~834 sq mi",
+      "status": "Concrete chute (Downtown/Vernon) reaches 35–45 mph; tidal backwater at Long Beach mouth",
+      "summary": "Runs from Bell Creek & Arroyo Calabasas confluence in Canoga Park (34.198, -118.600) to Queensway Bay in Long Beach (33.754, -118.202). Receives Rio Hondo & Compton Creek.",
+      "gauges": ["USGS 11092450 (Sepulveda Dam)", "LACDPW F300-R (Studio City)", "LACDPW F34D-R (South Gate)", "LACDPW F319-R (Wardlow Rd)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "sepulveda-basin",
+      "name": "Sepulveda Basin & Dam (USACE)",
+      "kind": "Retarding Basin & Dam",
+      "lat": 34.1617,
+      "lon": -118.4667,
+      "length_mi": "2.93-mi earth-fill dam",
+      "drainage_sq_mi": "~141–152 sq mi regulated",
+      "status": "17,300 ac-ft flood storage; intentionally floods parks & arterial roads to protect lower LA River",
+      "summary": "Dry retarding basin (~2,000–2,150 acres) with a 57-ft-high USACE earth-fill dam capturing West Valley runoff. Burbank Blvd, Woodley Ave, and Victory Blvd submerge during major inflows.",
+      "gauges": ["USGS 11092450 (LA River at Sepulveda Dam)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11092450/"
+    },
+    {
+      "id": "glendale-narrows",
+      "name": "Glendale Narrows (LA River)",
+      "kind": "Soft-Bottom River Reach",
+      "lat": 34.1250,
+      "lon": -118.2580,
+      "length_mi": "~6.4 mi",
+      "drainage_sq_mi": "Mid-LA River corridor",
+      "status": "Soft-bottomed reach with upwelling groundwater through Burbank, Glendale, Griffith Park & Frogtown",
+      "summary": "High groundwater table prevented concrete paving between Riverside Dr and Taylor Yard; vegetation and constricted channel walls elevate stages rapidly during intense runoff.",
+      "gauges": ["LACDPW F300-R (Studio City)", "USGS 11092450 (upstream)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "ballona-creek",
+      "name": "Ballona Creek",
+      "kind": "Engineered Channel",
+      "lat": 33.9936,
+      "lon": -118.4139,
+      "length_mi": "~8.8–9 mi",
+      "drainage_sq_mi": "~130 sq mi",
+      "status": "Rapid flash-rise concrete trapezoidal channel draining West/Central LA to Marina del Rey",
+      "summary": "Drains Hollywood Hills, Mid-City, Westside, Culver City, and Playa Vista into Santa Monica Bay (33.963, -118.459). Heavily impervious basin causes rapid rises; high tides back up coastal drains.",
+      "gauges": ["LACDPW F38C-R (above Sawtelle Blvd)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "dominguez-channel",
+      "name": "Dominguez Channel",
+      "kind": "Engineered Channel",
+      "lat": 33.8725,
+      "lon": -118.2819,
+      "length_mi": "~15 mi",
+      "drainage_sq_mi": "~133 sq mi",
+      "status": "Low-gradient South Bay watershed with tidal influence and freeway/industrial ponding",
+      "summary": "Drains Inglewood, Hawthorne, Gardena, Torrance, Harbor Gateway, and Carson to Consolidated Slip / LA Harbor (33.763, -118.252). Flat slope slows runoff and compounds with harbor high tides.",
+      "gauges": ["LACDPW ALERT (Carson / Artesia Blvd)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "compton-creek",
+      "name": "Compton Creek",
+      "kind": "Urban Tributary",
+      "lat": 33.8689,
+      "lon": -118.2219,
+      "length_mi": "~8.5 mi",
+      "drainage_sq_mi": "42.1 sq mi",
+      "status": "Concrete upper reach transitioning to ~2.7-mi soft-bottom armored lower reach into LA River",
+      "summary": "Drains South LA, Watts, Willowbrook, Compton, and Lynwood, joining the lower LA River near Del Amo Blvd & I-710 (33.844, -118.204).",
+      "gauges": ["LACDPW F37B-R (near Greenleaf Dr)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "whittier-narrows-rio-hondo",
+      "name": "Rio Hondo & Whittier Narrows Dam (USACE)",
+      "kind": "DSAC-1 Dam & Floodway",
+      "lat": 34.0206,
+      "lon": -118.0664,
+      "length_mi": "Connects San Gabriel River & Rio Hondo",
+      "drainage_sq_mi": "Protects 1.25M+ residents & $200B+ property",
+      "status": "USACE DSAC-1 (Very High Urgency): $735.6M retrofit groundbreaking Dec 1, 2026 (completion 2032–2033); operational",
+      "summary": "Regulates flows between San Gabriel River and Rio Hondo (feeding lower LA River). Rated DSAC-1 for foundation seepage piping and extreme-storm overtopping; major USACE labyrinth spillway & RCC retrofit underway.",
+      "gauges": ["USGS 11087020 (San Gabriel above dam)", "USGS 11101250 (Rio Hondo above dam)", "USGS 11102300 (Rio Hondo below dam)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11102300/"
+    },
+    {
+      "id": "san-gabriel-santa-fe-dam",
+      "name": "San Gabriel River & Santa Fe Dam",
+      "kind": "River & Flood-Control Dam",
+      "lat": 34.1180,
+      "lon": -117.9590,
+      "length_mi": "~58-mi watershed",
+      "drainage_sq_mi": "45,409 ac-ft Santa Fe Dam capacity",
+      "status": "Captures San Gabriel Mtn runoff at Irwindale/Baldwin Park; discharges to Seal Beach / Alamitos Bay",
+      "summary": "Receives steep San Gabriel Mountain inflows (including Bridge Fire East Fork watershed), regulated by Santa Fe Dam and Whittier Narrows before running in a concrete channel to Seal Beach (33.743, -118.117).",
+      "gauges": ["USGS 11085000 (below Santa Fe Dam)", "USGS 11087020 (above Whittier Narrows)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11085000/"
+    },
+    {
+      "id": "hansen-dam-big-tujunga",
+      "name": "Big Tujunga Wash & Hansen Dam (USACE)",
+      "kind": "Flood-Control Dam & Wash",
+      "lat": 34.2597,
+      "lon": -118.3878,
+      "length_mi": "Big Tujunga Canyon -> LA River",
+      "drainage_sq_mi": "74,100 ac-ft flood-control capacity",
+      "status": "Impounds steep San Gabriel Mountain storm surge above Sun Valley & Sunland-Tujunga",
+      "summary": "Major USACE flood-control dam intercepting Big Tujunga Canyon debris and floodwaters before controlled release through Sun Valley toward the LA River.",
+      "gauges": ["USGS 11097000 (Big Tujunga below Hansen Dam)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11097000/"
+    },
+    {
+      "id": "prado-dam",
+      "name": "Prado Dam / Santa Ana River (USACE, Regional)",
+      "kind": "Regional Flood-Control Dam",
+      "lat": 33.8886,
+      "lon": -117.6406,
+      "length_mi": "Santa Ana River corridor",
+      "drainage_sq_mi": "362,000 ac-ft expanded capacity",
+      "status": "Controls Chino Basin, Inland Empire & San Bernardino Mtn (Line Fire) inflows into Orange County",
+      "summary": "Regional USACE flood-control dam at the LA/San Bernardino/Riverside/OC border protecting downstream Santa Ana River communities.",
+      "gauges": ["USGS 11074000 (Santa Ana below Prado Dam)", "USGS 11073360 (Chino Creek)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11074000/"
+    },
+    {
+      "id": "arroyo-seco",
+      "name": "Arroyo Seco & Devil's Gate Dam",
+      "kind": "Mountain Canyon & Channel",
+      "lat": 34.1856,
+      "lon": -118.1744,
+      "length_mi": "San Gabriel Mtns -> Elysian Park",
+      "drainage_sq_mi": "Steep Pasadena / La Cañada canyon",
+      "status": "Rapid mountain flash runoff regulated at Devil's Gate Dam before concrete channel to LA River",
+      "summary": "Drains steep San Gabriel slopes above JPL and La Cañada Flintridge through Pasadena and Highland Park to the LA River near Elysian Park (34.081, -118.226).",
+      "gauges": ["USGS 11098000 (Arroyo Seco near Pasadena)"],
+      "source_url": "https://waterdata.usgs.gov/monitoring-location/11098000/"
+    },
+    {
+      "id": "malibu-creek",
+      "name": "Malibu Creek",
+      "kind": "Coastal Mountain Canyon",
+      "lat": 34.0358,
+      "lon": -118.6836,
+      "length_mi": "Unchannelized canyon -> Santa Monica Bay",
+      "drainage_sq_mi": "Santa Monica Mountains",
+      "status": "Unchannelized flash-flood, rockslide & post-fire mudflow corridor crossing PCH (SR-1)",
+      "summary": "Steep gorge along Malibu Canyon Rd near the Franklin Fire scar discharging directly across PCH into Malibu Lagoon and Santa Monica Bay.",
+      "gauges": ["LACDPW F130-R (below Cold Creek)"],
+      "source_url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "topanga-creek",
+      "name": "Topanga Creek",
+      "kind": "Coastal Mountain Canyon",
+      "lat": 34.0389,
+      "lon": -118.5831,
+      "length_mi": "Unchannelized canyon -> Santa Monica Bay",
+      "drainage_sq_mi": "Topanga / Palisades burn corridor",
+      "status": "Extreme flash-flood, rockslide & post-fire debris-flow corridor along SR-27 and PCH",
+      "summary": "Narrow unchannelized coastal canyon directly below the Jan 2025 Palisades Fire scar discharging across PCH (SR-1). Frequent storm closures on Topanga Canyon Blvd (SR-27).",
+      "gauges": ["LACDPW F54C-R (above mouth of canyon)"],
+      "source_url": "https://pw.lacounty.gov/"
+    }
+  ],
+  "burn_scars": [
+    {
+      "id": "palisades",
+      "name": "Palisades Fire Burn Scar",
+      "fire_date": "Jan 2025",
+      "acres": 23448,
+      "lat": 34.0550,
+      "lon": -118.5500,
+      "radius_m": 5500,
+      "communities": "Pacific Palisades, Topanga Canyon, eastern Malibu, Brentwood hills",
+      "drainages": ["Temescal Canyon", "Mandeville Canyon", "Sullivan Canyon", "Santa Ynez Canyon", "Rustic Canyon", "Topanga Creek", "Las Flores Canyon", "Big Rock"],
+      "debris_basins": ["K-rail concrete barriers & sandbag corridors along Sunset Blvd & PCH (SR-1)", "LACDPW coastal canyon debris basins"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr primary sliding (1.0+ in/hr severe mud/boulder flow)",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "eaton",
+      "name": "Eaton Fire Burn Scar",
+      "fire_date": "Jan 2025",
+      "acres": 14021,
+      "lat": 34.1980,
+      "lon": -118.1100,
+      "radius_m": 4500,
+      "communities": "Altadena, Pasadena, Sierra Madre, Kinneloa Mesa, Arcadia foothills",
+      "drainages": ["Eaton Canyon", "Rubio Canyon / Rubio Wash", "Las Flores / Gooseberry", "Bailey Canyon"],
+      "debris_basins": ["Bailey Canyon Debris Basin", "Sierra Madre Villa Debris Basin", "Auburn Debris Basin", "Carter Debris Basin", "Rubio Debris Basin", "Sierra Madre Dam"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr primary sliding (1.0+ in/hr severe mud/boulder flow)",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "sandy",
+      "name": "Sandy Fire Burn Scar",
+      "fire_date": "May 2026",
+      "acres": 2183,
+      "lat": 34.2350,
+      "lon": -118.7800,
+      "radius_m": 2200,
+      "communities": "South of Simi Valley, Ventura / LA County line, Chatsworth / western Santa Susana foothills",
+      "drainages": ["Simi / Arroyo Simi south tributaries", "Ventura–LA border canyons"],
+      "debris_basins": ["Ventura County & LACDPW foothill retention channels"],
+      "threshold_in_hr": "0.50 in/hr (fresh <1 yr scar; 15-min bursts of 0.15–0.25 in initiate rapid debris flows)",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "franklin",
+      "name": "Franklin Fire Burn Scar",
+      "fire_date": "Dec 2024",
+      "acres": 4086,
+      "lat": 34.0520,
+      "lon": -118.6900,
+      "radius_m": 2800,
+      "communities": "Malibu, Pepperdine, Malibu Canyon, Corral Canyon, PCH corridor",
+      "drainages": ["Malibu Canyon", "Corral Canyon", "Solstice / Winter Canyon slopes"],
+      "debris_basins": ["PCH drainage culverts & canyon catchments"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr maturing scar sliding threshold",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "kenneth",
+      "name": "Kenneth Fire Burn Scar",
+      "fire_date": "Jan 2025",
+      "acres": 1052,
+      "lat": 34.1850,
+      "lon": -118.6650,
+      "radius_m": 1800,
+      "communities": "West Hills, Upper Las Virgenes, Calabasas–Ventura County border",
+      "drainages": ["Upper Las Virgenes Creek", "Bell Creek / Victory Blvd headwaters"],
+      "debris_basins": ["West Valley foothill retention & Bell Creek channels"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr maturing scar sliding threshold",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "hurst",
+      "name": "Hurst Fire Burn Scar",
+      "fire_date": "Jan 2025",
+      "acres": 799,
+      "lat": 34.3320,
+      "lon": -118.4850,
+      "radius_m": 1600,
+      "communities": "Sylmar, Newhall Pass, I-5 & I-210 interchange corridor",
+      "drainages": ["Weldon Canyon", "Sombrero / Sylmar foothills"],
+      "debris_basins": ["LACDPW Sylmar foothill debris basins & freeway drainage channels"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr maturing scar sliding threshold",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "bridge",
+      "name": "Bridge Fire Burn Scar",
+      "fire_date": "Sep 2024",
+      "acres": 56030,
+      "lat": 34.2600,
+      "lon": -117.7500,
+      "radius_m": 8000,
+      "communities": "San Gabriel Mountains, Wrightwood, Mt. Baldy, San Gabriel River East Fork",
+      "drainages": ["San Gabriel River East Fork", "San Antonio Canyon", "Sheep Creek / Heath Canyon"],
+      "debris_basins": ["San Gabriel Reservoir / Morris Dam", "San Antonio Dam", "Santa Fe Dam downstream"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr steep alpine debris-flow & mudslide threshold",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "line",
+      "name": "Line Fire Burn Scar",
+      "fire_date": "Sep 2024",
+      "acres": 43978,
+      "lat": 34.1600,
+      "lon": -117.1200,
+      "radius_m": 7000,
+      "communities": "San Bernardino Mountains (Highland, Running Springs, upstream of Prado Dam)",
+      "drainages": ["Santa Ana River headwaters", "City Creek", "Plunge Creek"],
+      "debris_basins": ["Seven Oaks Dam", "Prado Dam downstream"],
+      "threshold_in_hr": "0.50 in/hr watch · 0.75–0.90 in/hr steep mountain debris-flow threshold",
+      "source_url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "sepulveda-crossings",
+      "name": "Sepulveda Basin Crossings",
+      "category": "Basin Crossing",
+      "lat": 34.1720,
+      "lon": -118.4820,
+      "roads": "Burbank Blvd, Woodley Ave, Victory Blvd",
+      "summary": "Arterial crossings inside Sepulveda Dam's dry retarding basin routinely submerge under several feet of water and close during LA River surges (USGS 11092450)."
+    },
+    {
+      "id": "pch-topanga-chautauqua",
+      "name": "PCH (SR-1): Topanga to Chautauqua",
+      "category": "Coastal Canyon",
+      "lat": 34.0389,
+      "lon": -118.5831,
+      "roads": "PCH at Topanga, Big Rock, Las Flores, Sunset & Chautauqua",
+      "summary": "Narrow coastal highway directly below Palisades Fire canyons; severe mudflow, rockslide, wave-overwash and storm-closure corridor."
+    },
+    {
+      "id": "topanga-canyon-sr27",
+      "name": "Topanga Canyon Blvd (SR-27)",
+      "category": "Canyon Road",
+      "lat": 34.0700,
+      "lon": -118.5950,
+      "roads": "SR-27 between PCH and Grand View Dr",
+      "summary": "Unchannelized creek gorge below Palisades burn scar; high rockslide, flash-flood, and Caltrans storm-closure frequency."
+    },
+    {
+      "id": "malibu-canyon-rd",
+      "name": "Malibu Canyon Rd",
+      "category": "Canyon Road",
+      "lat": 34.0660,
+      "lon": -118.6980,
+      "roads": "Malibu Canyon Rd, Kanan Dume Rd & Las Virgenes corridor",
+      "summary": "Steep Malibu Creek canyon adjacent to Franklin Fire scar; frequent rockslides, mudflows and emergency-vehicle restrictions."
+    },
+    {
+      "id": "i710-artesia-delamo",
+      "name": "I-710 at Artesia Blvd & Del Amo",
+      "category": "Freeway Dip",
+      "lat": 33.8736,
+      "lon": -118.2036,
+      "roads": "I-710 (Long Beach Fwy) alongside LA River & Compton Creek",
+      "summary": "Chronic rapid multi-lane freeway flooding capable of trapping passenger cars and semi-trucks during heavy LA Basin bands."
+    },
+    {
+      "id": "i110-carson-downtown",
+      "name": "I-110 at Carson St & Downtown Dips",
+      "category": "Freeway Dip",
+      "lat": 33.8315,
+      "lon": -118.2820,
+      "roads": "I-110 (Harbor Fwy) sub-grade sections & Downtown transitions",
+      "summary": "Depressed freeway lanes reliant on storm pumps; pump outages or intense downpours cause rapid standing water."
+    },
+    {
+      "id": "i10-101-i5-connectors",
+      "name": "I-10 / US-101 / I-5 Low Connectors",
+      "category": "Freeway Dip",
+      "lat": 34.0320,
+      "lon": -118.2210,
+      "roads": "East LA Interchange, I-10/US-101 ramps, Burbank/Sun Valley I-5 underpasses",
+      "summary": "Low-lying freeway connectors and underpasses prone to sudden ponding during 0.50+ in/hr storm cells."
+    },
+    {
+      "id": "venice-marina",
+      "name": "Venice Canals & Marina del Rey",
+      "category": "Coastal Tide",
+      "lat": 33.9830,
+      "lon": -118.4680,
+      "roads": "Venice Canals, Venice Peninsula & Marina del Rey (33.980, -118.452)",
+      "summary": "Sea-level bulkheads and low streets overtop when king tides or +1.5–2 ft storm surge compound with Ballona/local runoff."
+    },
+    {
+      "id": "belmont-naples-sealbeach",
+      "name": "Belmont Shore, Naples & Seal Beach",
+      "category": "Coastal Tide",
+      "lat": 33.7580,
+      "lon": -118.1380,
+      "roads": "Long Beach Peninsula, Naples Island, Belmont Shore & Seal Beach",
+      "summary": "Elevated tides + storm surge + 4–10 ft breaking surf breach sand berms and flood coastal alleys and low bayside streets."
+    },
+    {
+      "id": "la-cienega-fairfax",
+      "name": "La Cienega Blvd & Fairfax Ave",
+      "category": "Urban Ponding",
+      "lat": 34.0390,
+      "lon": -118.3740,
+      "roads": "La Cienega Blvd, Fairfax Ave & I-10 underpasses (Mid-City / Ballona floodplain)",
+      "summary": "Historic Ballona floodplain depression where intense rainfall overwhelms storm drains and ponds across major arterials."
+    },
+    {
+      "id": "south-la-watts-compton",
+      "name": "South LA, Watts & Compton",
+      "category": "Urban Ponding",
+      "lat": 33.9400,
+      "lon": -118.2450,
+      "roads": "South LA, Watts, Willowbrook & Compton intersections",
+      "summary": "Flat, low-gradient storm-drain network draining to Compton Creek & Dominguez Channel; chronic street and intersection ponding."
+    },
+    {
+      "id": "koreatown",
+      "name": "Koreatown",
+      "category": "Urban Ponding",
+      "lat": 34.0580,
+      "lon": -118.3010,
+      "roads": "Olympic Blvd, Western Ave, Normandie Ave & Wilshire corridor",
+      "summary": "Dense impervious basin with legacy storm-drain capacity limits; rapid curb-to-curb ponding during heavy rain."
+    },
+    {
+      "id": "studio-city-encino",
+      "name": "Studio City & Encino (Ventura Blvd)",
+      "category": "Hillside Runoff",
+      "lat": 34.1480,
+      "lon": -118.4400,
+      "roads": "Ventura Blvd, Laurel Canyon, Coldwater Canyon & Beverly Glen mouths",
+      "summary": "Steep Santa Monica Mountain hillside runoff funnels down canyons onto Ventura Blvd and into the upper LA River."
+    },
+    {
+      "id": "sun-valley",
+      "name": "Sun Valley",
+      "category": "Urban Ponding",
+      "lat": 34.2279,
+      "lon": -118.3813,
+      "roads": "Sunland Blvd, Tuxford St, Vineland Ave & I-5 underpasses",
+      "summary": "Historically under-served storm-drain network below Big Tujunga / Hansen Dam and Verdugo Mountain slopes."
+    }
+  ],
+  "resources": [
+    {
+      "id": "nws-lox",
+      "name": "NWS Los Angeles / Oxnard (LOX)",
+      "category": "Official Alerts",
+      "detail": "Official forecasts, flash flood warnings & Area Forecast Discussions",
+      "url": "https://www.weather.gov/lox/"
+    },
+    {
+      "id": "genasys",
+      "name": "Genasys Protect (Evacuation Zones)",
+      "category": "Evacuations",
+      "detail": "Live official evacuation orders & warnings by zone",
+      "url": "https://protect.genasys.com/"
+    },
+    {
+      "id": "ready-la",
+      "name": "Ready LA County",
+      "category": "Preparedness",
+      "detail": "County storm hub, incident updates & shelter notices",
+      "url": "https://ready.lacounty.gov/"
+    },
+    {
+      "id": "alert-la",
+      "name": "Alert LA County",
+      "category": "Mass Alerts",
+      "detail": "Sign up for LA County emergency texts & calls",
+      "url": "https://alert.lacounty.gov/"
+    },
+    {
+      "id": "notifyla",
+      "name": "City of LA NotifyLA",
+      "category": "Mass Alerts",
+      "detail": "City of Los Angeles emergency notifications",
+      "url": "https://emergency.lacity.gov/"
+    },
+    {
+      "id": "lacdpw-sandbags",
+      "name": "LACDPW / LACoFD Sandbag Locator",
+      "category": "Sandbags",
+      "detail": "LA County sandbag pickup sites & flood preparation",
+      "url": "https://pw.lacounty.gov/dsg/sandbags/"
+    },
+    {
+      "id": "lafd-sandbags",
+      "name": "LAFD Fire Station Sandbags",
+      "category": "Sandbags",
+      "detail": "City of LA fire station sandbag availability & updates",
+      "url": "https://www.lafd.org/"
+    },
+    {
+      "id": "lacdpw",
+      "name": "LA County Public Works (1-800-675-HELP)",
+      "category": "Flood & Drains",
+      "detail": "ALERT rain/stream telemetry, debris basins & 24/7 dispatch",
+      "url": "https://pw.lacounty.gov/"
+    },
+    {
+      "id": "caltrans-d7",
+      "name": "Caltrans District 7 QuickMap",
+      "category": "Road Closures",
+      "detail": "Live freeway, PCH & canyon highway closures and traffic cameras",
+      "url": "https://quickmap.dot.ca.gov/"
+    },
+    {
+      "id": "lacdpw-roads",
+      "name": "LA County Road Closures",
+      "category": "Road Closures",
+      "detail": "Unincorporated LA County storm & mudslide road closures",
+      "url": "https://pw.lacounty.gov/roadclosures/"
+    },
+    {
+      "id": "usgs-debris",
+      "name": "USGS Post-Fire Debris-Flow Maps",
+      "category": "Debris Flow",
+      "detail": "Official rainfall-threshold debris-flow probability assessments",
+      "url": "https://landslides.usgs.gov/hazards/postfire_debrisflow/"
+    },
+    {
+      "id": "ladwp-outages",
+      "name": "LADWP Power Outage Map",
+      "category": "Power Outages",
+      "detail": "City of Los Angeles power outage status",
+      "url": "https://www.ladwp.com/outages/power-outage-map"
+    },
+    {
+      "id": "sce-outages",
+      "name": "Southern California Edison Outages",
+      "category": "Power Outages",
+      "detail": "LA County / regional SCE power outage status",
+      "url": "https://www.sce.com/outage-center/check-outage-status"
+    },
+    {
+      "id": "211-la",
+      "name": "211 LA (Dial 211)",
+      "category": "Shelters & Help",
+      "detail": "Emergency shelters, storm resources & non-emergency help (dial 911 for emergencies)",
+      "url": "https://211la.org/"
+    },
+    {
+      "id": "myla311",
+      "name": "City of LA MyLA311 (Dial 311)",
+      "category": "Blocked Drains",
+      "detail": "Report clogged catch basins, downed trees & street flooding in City of LA",
+      "url": "https://myla311.lacity.org/"
+    }
+  ]
+}

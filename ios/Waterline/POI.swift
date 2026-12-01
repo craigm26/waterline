@@ -5,7 +5,7 @@ import CoreLocation
 /// spots, higher ground, downloaded lidar scenes. It carries what the place is, why it's shown,
 /// and its numbers with their provenance, so a tap can answer all three.
 struct POI: Identifiable, Hashable {
-    enum Kind { case gauge, tide, drain, lowSpot, higherGround, scene, levee, floodwall, pump, ponding, sensor }
+    enum Kind { case gauge, tide, drain, lowSpot, higherGround, scene, levee, floodwall, pump, ponding, sensor, burnScar, floodHotspot }
     struct Fact: Identifiable {
         let label: String, value: String, provenance: Provenance
         var id: String { label }
@@ -45,6 +45,8 @@ struct POI: Identifiable, Hashable {
         case .pump: return "drop.degreesign"
         case .ponding: return "drop.fill"
         case .sensor: return sensor?.street == true ? "sensor.fill" : "chart.line.uptrend.xyaxis"
+        case .burnScar: return "flame.fill"
+        case .floodHotspot: return "exclamationmark.triangle.fill"
         }
     }
     var tint: Color {
@@ -61,7 +63,7 @@ struct POI: Identifiable, Hashable {
         case .gauge: return .rivers
         case .tide: return .tide
         case .drain: return .drains
-        case .lowSpot: return .lowSpots
+        case .lowSpot, .burnScar, .floodHotspot: return .lowSpots
         case .higherGround: return .higherGround
         case .scene: return .lidar
         case .levee, .floodwall: return .levees

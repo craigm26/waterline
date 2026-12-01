@@ -12,6 +12,8 @@ struct HereView: View {
     @State private var showInfo = false
     @State private var showSearch = false
     @State private var allFindings = false
+    @State private var showAllAlerts = false
+    @State private var showAllLAResources = false
     @State private var selectedCamera: CaltransCamera?
     #if DEBUG
     @State private var debug3D = false
@@ -35,7 +37,9 @@ struct HereView: View {
                         }
                     } else if let r = model.report {
                         dashboardKPIs(r)
+                        if !r.alerts.isEmpty { liveAlertsCard(r) }
                         summary(r)
+                        if let la = r.laIntel { laFloodIntelCard(la, report: r) }
                         VerticalSliceCard(
                             report: r,
                             nearestCamera: cameraStore.nearestCameras(to: r.coordinate, limit: 1).first,
@@ -244,6 +248,239 @@ struct HereView: View {
                 Button(allFindings ? "Show fewer" : "Show \(r.findings.count - 4) more") { withAnimation { allFindings.toggle() } }
                     .font(.subheadline)
             }
+        }
+    }
+
+    /// Live official NWS Active Alerts at this spot (`api.weather.gov/alerts/active?point=...`).
+    private func liveAlertsCard(_ r: SpotReport) -> some View {
+        let topTint = r.alerts.first?.tint ?? .orange
+        let shown = showAllAlerts ? r.alerts : Array(r.alerts.prefix(4))
+        return Card(tint: topTint) {
+            HStack(spacing: 6) {
+                Label("Live NWS Active Alerts", systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline)
+                    .foregroundStyle(topTint)
+                Spacer()
+                Text("\(r.alerts.count) active ●")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(topTint.opacity(0.18), in: Capsule())
+                    .foregroundStyle(topTint)
+            }
+            ForEach(shown) { alert in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(alert.event)
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Text(alert.severity.uppercased())
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(alert.tint.opacity(0.2), in: Capsule())
+                            .foregroundStyle(alert.tint)
+                    }
+                    if let summary = alert.compactSummary {
+                        Text(summary)
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .lineLimit(3)
+                    }
+                    HStack(spacing: 8) {
+                        if let exp = alert.expiresLabel {
+                            Text(exp)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let sender = alert.senderName, !sender.isEmpty {
+                            Text("· \(sender)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Link(destination: alert.officialURL(for: r.coordinate)) {
+                        Label("Official NWS alert details", systemImage: "arrow.up.right.square")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+            }
+            if r.alerts.count > 4 {
+                Button(showAllAlerts ? "Show fewer alerts" : "Show all \(r.alerts.count) alerts") {
+                    withAnimation { showAllAlerts.toggle() }
+                }
+                .font(.caption.bold())
+            }
+            Text("Live official alerts from api.weather.gov ●. Waterline is a screening tool — always follow official NWS warnings and local evacuation orders.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Intricate Los Angeles flood intelligence card (burn scars, debris-flow thresholds,
+    /// watersheds/dams, chronic flood hotspots, and LA County/City emergency links).
+    private func laFloodIntelCard(_ la: LAFloodIntel.Summary, report r: SpotReport) -> some View {
+        Card(tint: .orange) {
+            HStack {
+                Label("Los Angeles Flood Intel", systemImage: "flame.fill")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Spacer()
+                Text(la.regionName)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            // 1. Burn-scar debris-flow zones + 0.50 in/hr threshold guidance
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Post-fire debris-flow zones & rainfall trigger")
+                    .font(.subheadline.bold())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(String(format: "Trigger guidance ●: %.2f in/hr (fresh <1 yr scars) · %.2f–0.90 in/hr (1–2 yr scars)",
+                                la.system.debris_flow_guidance.fresh_scar_in_per_hr,
+                                la.system.debris_flow_guidance.maturing_scar_in_per_hr))
+                        .font(.caption.bold())
+                        .foregroundStyle(.red)
+                    Text(la.system.debris_flow_guidance.fresh_scar_note + " " + la.system.debris_flow_guidance.maturing_scar_note)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+
+                ForEach(la.nearestScars.prefix(3)) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(item.scar.name).font(.caption.bold())
+                            Spacer()
+                            Text(String(format: "%.1f mi ○", item.miles))
+                                .font(.caption.monospacedDigit().bold())
+                                .foregroundStyle(item.miles < 8 ? .red : .orange)
+                        }
+                        Text("\(item.scar.fire_date) · \(item.scar.formattedAcres) ● · \(item.scar.communities)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("Funnels: \(item.scar.drainages.prefix(4).joined(separator: ", "))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("Debris basins / defenses: \(item.scar.debris_basins.joined(separator: "; "))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
+            Divider()
+
+            // 2. Watersheds, channels & dams
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Watersheds, channels & flood-control dams")
+                    .font(.subheadline.bold())
+                Text("\(la.system.agency) ●: \(la.system.debris_basins), \(la.system.major_dams), \(la.system.open_channels), \(la.system.storm_drains).")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                ForEach(la.nearestWatersheds) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(item.watershed.name).font(.caption.bold())
+                            Spacer()
+                            Text(String(format: "%.1f mi ○", item.miles))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("\(item.watershed.kind) · \(item.watershed.length_mi) · \(item.watershed.drainage_sq_mi) ●")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(item.watershed.status)
+                            .font(.caption2)
+                            .foregroundStyle(item.watershed.id == "whittier-narrows-rio-hondo" ? .orange : .primary)
+                        if !item.watershed.gauges.isEmpty {
+                            Text("Gauges: \(item.watershed.gauges.joined(separator: " · "))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
+            Divider()
+
+            // 3. Nearby chronic flood & closure hotspots
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Nearby chronic flood & road-closure hotspots")
+                    .font(.subheadline.bold())
+                ForEach(la.nearestHotspots) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(item.hotspot.name).font(.caption.bold())
+                                Text(item.hotspot.category)
+                                    .font(.caption2)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Color.orange.opacity(0.18), in: Capsule())
+                            }
+                            Text(item.hotspot.roads)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Text(item.hotspot.summary)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(String(format: "%.1f mi ○", item.miles))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Button("Check") { model.pin(item.hotspot.coordinate) }
+                                .font(.caption2.bold())
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
+            Divider()
+
+            // 4. Authoritative LA emergency, sandbag & evacuation links
+            VStack(alignment: .leading, spacing: 6) {
+                Text("LA emergency, evacuation & sandbag links")
+                    .font(.subheadline.bold())
+                let visibleRes = showAllLAResources ? la.resources : Array(la.resources.prefix(6))
+                ForEach(visibleRes) { res in
+                    if let url = res.linkURL {
+                        Link(destination: url) {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(res.name).font(.caption.bold())
+                                    Text(res.detail).font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.up.right.square").font(.caption)
+                            }
+                        }
+                    }
+                }
+                if la.resources.count > 6 {
+                    Button(showAllLAResources ? "Show fewer LA links" : "Show all \(la.resources.count) LA emergency & outage links") {
+                        withAnimation { showAllLAResources.toggle() }
+                    }
+                    .font(.caption.bold())
+                }
+            }
+
+            Text("● official agency reference  ○ derived straight-line distance. Screening context only — not an official evacuation order or engineered hydraulic model.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -513,6 +750,9 @@ struct InfoView: View {
                     Link("FEMA National Flood Hazard Layer", destination: URL(string: "https://www.fema.gov/flood-maps/national-flood-hazard-layer")!)
                     Link("USACE National Levee Database", destination: URL(string: "https://levees.sec.usace.army.mil/")!)
                     Link("California DWR Best Available Maps and CDEC", destination: CAFloodplains.page)
+                    Link("NWS Los Angeles / Oxnard (LOX)", destination: URL(string: "https://www.weather.gov/lox/")!)
+                    Link("LA County Public Works (Flood, Debris Basins & Sandbags)", destination: URL(string: "https://pw.lacounty.gov/")!)
+                    Link("USGS Post-Fire Debris-Flow Hazard Assessments", destination: URL(string: "https://landslides.usgs.gov/hazards/postfire_debrisflow/")!)
                     Link("FloodNet NYC (NYC Open Data)", destination: URL(string: "https://www.floodnet.nyc/")!)
                     Link("City-manager view", destination: URL(string: "https://craigmerry.com/waterline/")!)
                     Link("Code, data and method", destination: URL(string: "https://github.com/craigm26/waterline")!)

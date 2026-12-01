@@ -8,5 +8,6 @@
  "boston": {"status": "none", "operator": "Boston Water and Sewer Commission", "detail": "BWSC asks residents to adopt a nearby catch basin and clear snow from it, but we found no sign-up. Its site has a catch basin map.", "url": "https://www.bwsc.org/"},
  "norfolk": {"status": "none", "operator": "City of Norfolk", "detail": "A neighborhood pilot was reported in 2018. We found no current sign-up.", "url": null},
  "miami": {"status": "none", "operator": "City of Miami", "detail": "A local report said a program was coming. We found no sign-up.", "url": null},
- "sacramento": {"status": "none", "operator": "City and County of Sacramento", "detail": "We found no city or county program.", "url": null}
+ "sacramento": {"status": "none", "operator": "City and County of Sacramento", "detail": "We found no city or county program.", "url": null},
+ "los-angeles": {"status": "none", "operator": "LA County Public Works (LACDPW) & LA Sanitation / MyLA311", "detail": "No unified countywide adopt-a-drain sign-up found. Report clogged catch basins or street flooding to MyLA311 (City of LA, dial 311) or LA County Public Works 24/7 dispatch (1-800-675-HELP).", "url": "https://pw.lacounty.gov/"}
 }

@@ -64,6 +64,11 @@ struct SpotReport {
     var higherGround: ElevationGrid.GridSpot?
     var inZone = false
     var inSF = false
+    /// Live official NWS active alerts at this coordinate (api.weather.gov).
+    var alerts: [NWSAlert] = []
+    /// Bundled Los Angeles flood intelligence when this spot is inside LA County / Greater Basin.
+    var laIntel: LAFloodIntel.Summary?
+    var inLA: Bool { laIntel != nil }
     /// This place's layers (bundled, pack or live), and the tags built from them.
     var layers: Places?
     var layerPOIs: [POI] = []
@@ -112,9 +117,11 @@ struct SpotReport {
     var level: Level {
         let m = coastalMarginFt ?? .infinity
         let riverNow = gauges.first.map { $0.severity >= 2 && Geo.distance(coordinate, $0.coordinate) < 15_000 } ?? false
-        if m < 1 || (bowlFt >= 1 && (inZone || floodReports >= 10)) || riverNow || ["V", "VE"].contains(fema?.zone ?? "") { return .high }
+        let severeNWS = alerts.contains(where: { $0.isSevereFloodWarning })
+        let floodNWS = alerts.contains(where: { $0.isFloodRelated })
+        if m < 1 || (bowlFt >= 1 && (inZone || floodReports >= 10)) || riverNow || severeNWS || ["V", "VE"].contains(fema?.zone ?? "") { return .high }
         if m < 3 || bowlFt >= 0.5 || inZone || floodReports >= 5 || (nearbyBowl?.valueFt ?? 0) >= 1.5
-            || (fema?.inSFHA ?? false) || !(caMaps?.in100.isEmpty ?? true) || !(caMaps?.in200.isEmpty ?? true) || (riverMajorAboveGroundFt ?? -1) > 0 || (fema?.subtype ?? "").uppercased().contains("LEVEE") { return .watch }
+            || floodNWS || (fema?.inSFHA ?? false) || !(caMaps?.in100.isEmpty ?? true) || !(caMaps?.in200.isEmpty ?? true) || (riverMajorAboveGroundFt ?? -1) > 0 || (fema?.subtype ?? "").uppercased().contains("LEVEE") { return .watch }
         return .low
     }
 
@@ -133,6 +140,15 @@ struct SpotReport {
     var findings: [String] {
         var out: [String] = [], calm: Set<String> = []
         func quiet(_ line: String) { out.append(line); calm.insert(line) }
+        if let top = alerts.first {
+            let extra = alerts.count > 1 ? " (+\(alerts.count - 1) more active NWS alert\(alerts.count == 2 ? "" : "s"))" : ""
+            let until = top.expiresLabel.map { " · \($0)" } ?? ""
+            out.append("Live NWS alert ●: \(top.event) (\(top.severity))\(until)\(extra).")
+        }
+        if let scar = laIntel?.nearestScars.first, scar.miles <= 8 {
+            out.append(String(format: "Near %@ (%.1f mi ○, %@ · %@): post-fire debris flows can trigger near 0.50 in/hr on fresh scars and 0.75+ in/hr on 1–2 yr scars ●.",
+                              scar.scar.name, scar.miles, scar.scar.fire_date, scar.scar.formattedAcres))
+        }
         if let m = coastalMarginFt, let w = worstWaterMLLW, let top = tide?.highest {
             let when = Self.day.string(from: top.time)
             if m < 0 {
@@ -243,7 +259,16 @@ struct SpotReport {
         if let m = coastalMarginFt, m < 2, let top = tide?.highest {
             out.append("Check the tide before walking or parking here around \(Self.day.string(from: top.time)).")
         }
-        out.append(inSF ? "Official alerts: text your ZIP code to 888-777 (AlertSF)." : "Official warnings come from your local National Weather Service office.")
+        if inLA {
+            if let scar = laIntel?.nearestScars.first, scar.miles <= 10 {
+                out.append("Near \(scar.scar.name): obey official evacuation orders immediately; intense rain (0.50+ in/hr on fresh scars, 0.75+ in/hr on 1–2 yr scars) can trigger rapid mud and boulder flows.")
+            }
+            out.append("LA emergency alerts & evacuations: sign up for Alert LA County (alert.lacounty.gov) and City of LA NotifyLA (emergency.lacity.gov), and check live evacuation zones on Genasys Protect (protect.genasys.com).")
+            out.append("Storm hub, roads & shelters: check Ready LA County (ready.lacounty.gov), Caltrans District 7 QuickMap (quickmap.dot.ca.gov), and dial 211 (211la.org) for storm assistance or shelters.")
+            out.append("Official LA forecasts & warnings: NWS Los Angeles/Oxnard (weather.gov/lox).")
+        } else {
+            out.append(inSF ? "Official alerts: text your ZIP code to 888-777 (AlertSF)." : "Official warnings come from your local National Weather Service office.")
+        }
         return out
     }
 
@@ -449,6 +474,8 @@ struct SpotReport {
     static func build(at c: CLLocationCoordinate2D) async -> SpotReport {
         var r = SpotReport(coordinate: c)
         r.inSF = Places.inSF(c)
+        r.laIntel = LAFloodIntel.summary(at: c)
+        async let alerts = NWSAlerts.load(at: c)
         async let ground = GroundElevation.load(c)
         async let tide = try? TideOutlook.load(near: c)
         async let rain = try? RainOutlook.load(c)
@@ -495,6 +522,7 @@ struct SpotReport {
             r.rainEstimate = await Task.detached(priority: .userInitiated) { RainEstimate.make(c, forecast: hours, forecast72: h72, observed: past, frequency: f, lock: l, kingLock: kl) }.value
         }
         r.placeLabel = await label
+        r.alerts = await alerts
         r.gauges = await gauges
         r.fema = await fema
         r.caMaps = await caMaps

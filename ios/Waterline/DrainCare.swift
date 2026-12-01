@@ -38,6 +38,11 @@ enum DrainCare {
             return .init(name: "Sacramento County 311", url: URL(string: "https://311.saccounty.gov")!,
                          detail: "Outside the County's area, report to your city (Sacramento city: call 311).")
         }
+        // Los Angeles County & City of LA (drafts/links only, never auto-sent).
+        if LAFloodIntel.isInLA(c) {
+            return .init(name: "LA County Public Works / MyLA311", url: URL(string: "https://pw.lacounty.gov/")!,
+                         detail: "LA County Public Works 24/7 dispatch: call 1-800-675-HELP (4357) or visit pw.lacounty.gov. Inside the City of Los Angeles, report blocked catch basins via MyLA311 (myla311.lacity.org) or call 311.")
+        }
         return nil
     }
 
@@ -64,7 +69,7 @@ enum DrainCare {
         t += cleared ? " I cleared the top of the grate but it still isn't draining." : ""
         t += "\nLocation: \(String(format: "%.6f, %.6f", poi.coordinate.latitude, poi.coordinate.longitude))"
         if let place { t += " (near \(place))" }
-        if let id { t += "\nSFPUC inlet asset ID: \(id)" }
+        if let id { t += "\n\(Places.inSF(poi.coordinate) ? "SFPUC inlet" : "Storm drain") asset ID: \(id)" }
         t += "\nSeen: \(when)"
         return t
     }

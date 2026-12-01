@@ -48,6 +48,19 @@ struct CityMapView: View {
             abs($0.latitude - center.latitude) < spanDeg && abs($0.longitude - center.longitude) < spanDeg * 1.5
         }.prefix(45))
     }
+    private var inLAView: Bool {
+        LAFloodIntel.isInLA(center) || (model.report?.inLA ?? false)
+    }
+    private var visibleBurnScars: [LAFloodData.BurnScar] {
+        guard inLAView, on(.lowSpots), spanDeg < 2.5, let scars = LAFloodIntel.shared?.burn_scars else { return [] }
+        let pad = max(spanDeg * 1.4, 0.35)
+        return scars.filter { abs($0.lat - center.latitude) < pad && abs($0.lon - center.longitude) < pad * 1.6 }
+    }
+    private var visibleLAHotspots: [LAFloodData.Hotspot] {
+        guard inLAView, on(.lowSpots), spanDeg < 1.6, let spots = LAFloodIntel.shared?.hotspots else { return [] }
+        let pad = max(spanDeg * 1.3, 0.25)
+        return spots.filter { abs($0.lat - center.latitude) < pad && abs($0.lon - center.longitude) < pad * 1.6 }
+    }
     /// Rings and levees in view, capped so a coastal city's thousands of polygons don't stall the map.
     private var visibleRings: [[[Double]]] {
         guard on(.floodZones), let p = places else { return [] }
@@ -139,6 +152,19 @@ struct CityMapView: View {
                             MapPOIButton(poi: .lowSpot(s, in: places!), color: .orange, picked: $picked)
                         }
                     }
+                    ForEach(visibleBurnScars) { scar in
+                        MapCircle(center: scar.coordinate, radius: scar.radius_m)
+                            .foregroundStyle(.red.opacity(0.16))
+                            .stroke(.red.opacity(0.75), lineWidth: 1.5)
+                        Annotation(scar.name, coordinate: scar.coordinate) {
+                            MapPOIButton(poi: .burnScar(scar), color: .red, picked: $picked)
+                        }
+                    }
+                    ForEach(visibleLAHotspots) { hot in
+                        Annotation(hot.name, coordinate: hot.coordinate) {
+                            MapPOIButton(poi: .floodHotspot(hot), color: .orange, picked: $picked)
+                        }
+                    }
                     ForEach(visibleCameras) { cam in
                         Annotation(cam.route.isEmpty ? "Camera" : cam.route, coordinate: cam.coordinate) {
                             Button {
@@ -186,6 +212,13 @@ struct CityMapView: View {
             }
             .onReceive(model.$report) { r in frameSpot(r?.coordinate) }
             .onReceive(model.$gps) { frameSpot($0) }
+            .onReceive(model.$pinned) { p in
+                guard let p, Geo.distance(center, p) > 5_000 else { return }
+                let delta = LAFloodIntel.isInLA(p) ? 0.16 : 0.04
+                withAnimation {
+                    camera = .region(MKCoordinateRegion(center: p, span: MKCoordinateSpan(latitudeDelta: delta, longitudeDelta: delta)))
+                }
+            }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -213,7 +246,11 @@ struct CityMapView: View {
     /// gesture, so the map checks too: a marker never gets pinned by mistake.
     private func marker(at pt: CGPoint, _ proxy: MapProxy) -> POI? {
         var all = reportPOIs
-        if on(.lowSpots) { all += (places?.hotspots ?? []).map { POI.lowSpot($0, in: places!) } }
+        if on(.lowSpots) {
+            all += (places?.hotspots ?? []).map { POI.lowSpot($0, in: places!) }
+            all += visibleBurnScars.map(POI.burnScar)
+            all += visibleLAHotspots.map(POI.floodHotspot)
+        }
         if on(.pumps) { all += (places?.pumps ?? []).enumerated().map { POI.pump($0.element, index: $0.offset) } }
         all += nearDrains.map { POI.drain($0.drain) }
         if showDrainage, let d = drainage.map { all += d.ponds.map { pondPOI($0, d) } }
@@ -310,9 +347,15 @@ struct CityMapView: View {
 
     /// Only names what this place actually has.
     private var legend: String {
-        guard let p = places else { return "Move the map to load this area's flood layers." }
-        if p.isSF, !detail { return "Zoom in to see drains and past 311 flooding reports." }
         var parts: [String] = []
+        if inLAView, on(.lowSpots) {
+            parts.append("red zone/flame = LA burn-scar debris zone")
+            parts.append("orange triangle = LA flood hotspot")
+        }
+        guard let p = places else {
+            return parts.isEmpty ? "Move the map to load this area's flood layers." : parts.joined(separator: " · ")
+        }
+        if p.isSF, !detail { return "Zoom in to see drains and past 311 flooding reports." }
         if detail, !p.drains.isEmpty { parts.append(p.isSF ? "● drain (red = top 100 citywide)" : "● storm drain") }
         if detail, p.flood311_total > 0 { parts.append("purple = \(p.reportsLabel.lowercased())") }
         if !p.zone_rings.isEmpty { parts.append("blue line = \(p.zoneLabel)") }

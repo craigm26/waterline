@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Waterline · Live Flood Screening &amp; Verification Cameras</title>
-<meta name="description" content="Live street-level flood screening combining NOAA tides, NWS rain, USGS 1m lidar, 1,400+ USGS river cameras, and all 12 California Caltrans districts.">
+<title>Waterline · Live Flood Screening &amp; Verification Cameras (Los Angeles &amp; California)</title>
+<meta name="description" content="Live street-level flood screening for Los Angeles, San Francisco, and California combining live NWS alerts, NOAA tides, USGS stream gauges, USGS 1m lidar, burn-scar debris-flow zones, and Caltrans/AlertCA/USGS verification cameras.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 46'%3E%3Cpath d='M15 2 C15 2 3 18 3 29 a12 12 0 0 0 24 0 C27 18 15 2 15 2Z' fill='%23070d14' stroke='%2338a1ff' stroke-width='2.8'/%3E%3Cpath d='M5 31 q5 -4 10 0 t10 0' fill='none' stroke='%2338a1ff' stroke-width='2.8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -26,6 +27,8 @@
   --amber-soft: rgba(251, 191, 36, 0.14);
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, 0.14);
+  --rose: #fb7185;
+  --rose-soft: rgba(251, 113, 133, 0.14);
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --radius: 14px;
@@ -41,7 +44,7 @@ button, select, input { font: inherit; color: inherit; }
 
 /* Sticky App Bar */
 .appbar {
-  position: sticky; top: 0; z-index: 400;
+  position: sticky; top: 0; z-index: 700;
   background: rgba(7, 13, 20, 0.84);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
@@ -82,16 +85,18 @@ button, select, input { font: inherit; color: inherit; }
 /* Container & Spot Switcher */
 .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 20px 64px; }
 .spot-strip {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   margin-bottom: 18px;
 }
-.spot-label { font: 600 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-right: 4px; }
+.spot-label { font: 600 0.7rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-right: 2px; }
+.spot-sep { width: 1px; height: 20px; background: var(--border-strong); margin: 0 4px; }
 .chip {
   border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-  padding: 6px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: .15s;
+  padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: .15s;
 }
 .chip:hover { color: var(--fg); border-color: var(--border-strong); }
 .chip.active { background: var(--blue-soft); color: var(--blue); border-color: rgba(56,161,255,0.5); }
+.chip.la-chip.active { background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.55); }
 
 /* Tab Panels */
 .view { display: none; animation: fadeIn .18s ease; }
@@ -106,6 +111,40 @@ button, select, input { font: inherit; color: inherit; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .card-title { font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
 .card-sub { font-size: 0.84rem; color: var(--muted); margin: 0; }
+.mono { font-family: var(--mono); }
+
+/* Live NWS Active Alerts Panel */
+.alerts-panel {
+  border-radius: var(--radius); padding: 14px 18px; border: 1px solid var(--border);
+  background: var(--surface); margin-bottom: 16px; display: grid; gap: 10px;
+}
+.alerts-panel.has-severe {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: linear-gradient(135deg, rgba(45, 14, 22, 0.88) 0%, rgba(13, 23, 36, 0.96) 100%);
+}
+.alerts-panel.has-watch {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: linear-gradient(135deg, rgba(38, 28, 12, 0.8) 0%, rgba(13, 23, 36, 0.96) 100%);
+}
+.alerts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.alerts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; }
+.alert-card {
+  background: rgba(7, 13, 20, 0.72); border: 1px solid var(--border); border-left: 4px solid var(--blue);
+  border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 5px;
+}
+.alert-card.sev-extreme, .alert-card.sev-severe { border-left-color: var(--red); border-color: rgba(248,113,113,0.35); }
+.alert-card.sev-moderate { border-left-color: var(--amber); border-color: rgba(251,191,36,0.3); }
+.alert-card.sev-minor { border-left-color: var(--blue); }
+.alert-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.alert-event { font-weight: 800; font-size: 0.88rem; color: var(--fg); }
+.alert-headline { font-size: 0.78rem; color: #d6e4f2; line-height: 1.4; }
+.alert-meta { font: 500 0.7rem var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+.alert-card details { font-size: 0.76rem; color: #b9cde2; margin-top: 2px; }
+.alert-card details summary { font-size: 0.72rem; color: var(--blue); font-weight: 600; cursor: pointer; }
+.alert-card pre {
+  white-space: pre-wrap; font: 400 0.72rem/1.45 var(--mono); color: #c7d6e6;
+  background: rgba(4, 9, 15, 0.8); padding: 8px; border-radius: 6px; margin: 6px 0 0; max-height: 220px; overflow-y: auto;
+}
 
 .verdict-banner {
   border-radius: var(--radius); padding: 20px 22px; border: 1px solid var(--border);
@@ -123,8 +162,22 @@ button, select, input { font: inherit; color: inherit; }
 .badge.calm { background: var(--green-soft); color: var(--green); }
 .badge.watch { background: var(--amber-soft); color: var(--amber); }
 .badge.act { background: var(--red-soft); color: var(--red); }
+.badge.info { background: var(--blue-soft); color: var(--blue); }
 .verdict-h { font-size: clamp(1.25rem, 2.5vw, 1.65rem); font-weight: 800; letter-spacing: -0.02em; margin: 0; }
 .verdict-list { margin: 0; padding-left: 18px; color: #c7d6e6; font-size: 0.9rem; display: grid; gap: 5px; }
+.disclaimer-strip {
+  font-size: 0.74rem; color: var(--muted); padding-top: 6px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+
+/* Provenance Markers (CLAUDE.md rule 2: solid=official, outlined/dashed=derived, hatched=assumed) */
+.prov { font: 600 0.65rem var(--mono); text-transform: uppercase; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.prov.off { border-style: solid; border-color: rgba(56,161,255,0.55); background: rgba(56,161,255,0.12); color: #7cc4ff; }
+.prov.der { border-style: dashed; border-color: rgba(251,191,36,0.65); background: transparent; color: var(--amber); }
+.prov.asm {
+  border-style: dotted; border-color: rgba(148,184,224,0.55); color: #cbd5e1;
+  background: repeating-linear-gradient(-45deg, rgba(148,184,224,0.16), rgba(148,184,224,0.16) 4px, transparent 4px, transparent 8px);
+}
 
 /* KPI Grid */
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
@@ -135,16 +188,45 @@ button, select, input { font: inherit; color: inherit; }
   padding: 16px 18px; display: grid; gap: 4px; transition: border-color .15s;
 }
 .kpi:hover { border-color: var(--border-strong); }
-.kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
-.prov { font: 600 0.65rem var(--mono); text-transform: uppercase; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
-.prov.off { border-color: rgba(56,161,255,0.4); color: var(--blue); }
-.prov.der { border-style: dashed; border-color: rgba(251,191,36,0.5); color: var(--amber); }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
 .kpi-val { font: 800 1.85rem/1.1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .kpi-note { font-size: 0.78rem; color: var(--muted); }
 
 /* Dashboard Main 2-Column Split */
 .dash-split { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 1024px) { .dash-split { grid-template-columns: 1fr; } }
+
+/* LA Dashboard Intelligence Section */
+.la-intel-wrap { margin-top: 18px; }
+.la-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+.la-card {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 13px 15px; display: grid; gap: 7px; align-content: start; transition: border-color .15s;
+}
+.la-card:hover { border-color: var(--border-strong); }
+.la-card.scar-card { border-left: 3px solid var(--rose); }
+.la-card.dam-card { border-left: 3px solid var(--blue); }
+.la-card.dam-card.dsac1 { border-left-color: var(--red); border-color: rgba(248,113,113,0.4); }
+.la-card.hot-card { border-left: 3px solid var(--amber); }
+.la-card h3 { margin: 0; font-size: 0.92rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.la-card p { margin: 0; font-size: 0.8rem; color: #c7d6e6; line-height: 1.45; }
+.la-meta-row { display: flex; flex-wrap: wrap; gap: 6px; font: 500 0.7rem var(--mono); color: var(--muted); }
+.la-pill { padding: 2px 7px; border-radius: 999px; background: rgba(7,13,20,0.7); border: 1px solid var(--border); }
+.la-pill.danger { color: #fca5a5; border-color: rgba(248,113,113,0.45); background: rgba(248,113,113,0.12); }
+.la-pill.warn { color: var(--amber); border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.1); }
+.la-pill.live { color: #d8b4fe; border-color: rgba(168,85,247,0.45); background: rgba(168,85,247,0.14); }
+.la-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.la-summary-bar {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+@media (max-width: 820px) { .la-summary-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.la-stat {
+  background: rgba(7,13,20,0.6); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+.la-stat-v { font: 800 1.15rem var(--font); color: var(--fg); }
+.la-stat-k { font: 500 0.7rem var(--mono); color: var(--muted); margin-top: 2px; }
 
 /* Chart */
 svg text { font-family: var(--mono); }
@@ -219,7 +301,7 @@ svg text { font-family: var(--mono); }
 /* Map View — Full-bleed Operations Canvas with Floating Glass HUD */
 .wrap.map-full { max-width: 100%; padding: 10px 14px 18px; }
 .map-stage {
-  position: relative; width: 100%; height: calc(100vh - 134px); min-height: 620px;
+  position: relative; isolation: isolate; width: 100%; height: calc(100vh - 134px); min-height: 620px;
   border-radius: 16px; overflow: hidden; border: 1px solid var(--border-strong);
   background: #08121d; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 }
@@ -246,9 +328,9 @@ svg text { font-family: var(--mono); }
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
 }
 .layer-chip {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600;
   color: var(--fg); background: rgba(255,255,255,0.04); border: 1px solid transparent;
-  padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: .15s; user-select: none;
+  padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: .15s; user-select: none;
 }
 .layer-chip:hover { background: rgba(255,255,255,0.09); }
 .layer-chip input { display: none; }
@@ -256,7 +338,7 @@ svg text { font-family: var(--mono); }
 .layer-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
 .map-drawer {
-  position: absolute; top: 70px; right: 14px; bottom: 14px; width: 340px; max-width: calc(100% - 28px);
+  position: absolute; top: 76px; right: 14px; bottom: 14px; width: 350px; max-width: calc(100% - 28px);
   z-index: 500; display: flex; flex-direction: column; gap: 10px; padding: 14px;
   background: rgba(9, 17, 27, 0.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong); border-radius: 14px;
@@ -271,7 +353,7 @@ svg text { font-family: var(--mono); }
 .table-scroll { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: rgba(7, 13, 20, 0.55); }
 table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 th, td { padding: 8px 9px; text-align: left; border-bottom: 1px solid var(--border); }
-th { position: sticky; top: 0; background: var(--surface-2); font: 600 0.68rem var(--mono); text-transform: uppercase; color: var(--muted); }
+th { position: sticky; top: 0; background: var(--surface-2); font: 600 0.68rem var(--mono); text-transform: uppercase; color: var(--muted); z-index: 2; }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr { cursor: pointer; transition: background .1s; }
 tbody tr:hover { background: var(--surface-hover); }
@@ -280,13 +362,14 @@ tbody tr:hover { background: var(--surface-hover); }
   position: absolute; left: 14px; bottom: 14px; z-index: 500; pointer-events: auto;
   background: rgba(9, 17, 27, 0.84); backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px 13px;
-  font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: calc(100% - 380px);
 }
 .map-hud-bottom strong { color: var(--fg); }
 @media (max-width: 760px) {
   .map-stage { height: calc(100vh - 170px); min-height: 500px; border-radius: 12px; }
   .map-hud-top { left: 10px; right: 10px; top: 10px; }
   .map-drawer { width: calc(100% - 20px); right: 10px; top: auto; height: 52%; }
+  .map-hud-bottom { max-width: calc(100% - 28px); }
 }
 
 /* Prep & Brief */
@@ -295,10 +378,10 @@ tbody tr:hover { background: var(--surface-hover); }
 .step-list { display: grid; gap: 12px; }
 .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 6px; }
 .step-card h3 { margin: 0; font-size: 0.98rem; display: flex; align-items: center; gap: 8px; }
-.step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font: 700 0.75rem var(--mono); display: inline-flex; align-items: center; justify-content: center; }
+.step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font: 700 0.75rem var(--mono); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .step-card ul { margin: 4px 0 0; padding-left: 18px; font-size: 0.86rem; color: #c7d6e6; display: grid; gap: 4px; }
 textarea {
-  width: 100%; min-height: 310px; background: var(--bg); color: var(--fg);
+  width: 100%; min-height: 360px; background: var(--bg); color: var(--fg);
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px;
   font: 0.82rem/1.55 var(--mono); resize: vertical;
 }
@@ -332,7 +415,7 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
     <a class="brand" href="./">
       <svg viewBox="0 0 30 46" aria-hidden="true"><path d="M15 2 C15 2 3 18 3 29 a12 12 0 0 0 24 0 C27 18 15 2 15 2Z" fill="none" stroke="#38a1ff" stroke-width="2.6"/><path d="M5 31 q5 -4 10 0 t10 0" fill="none" stroke="#38a1ff" stroke-width="2.6"/></svg>
       Waterline
-      <span class="brand-sub">Live 1.9</span>
+      <span class="brand-sub">Live 1.10 · LA &amp; CA</span>
     </a>
 
     <nav class="tabs" role="tablist" aria-label="Waterline views">
@@ -353,8 +436,15 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
 <main class="wrap">
   <!-- Quick Spot Switcher -->
   <div class="spot-strip" id="spotBar" role="group" aria-label="Quick focus area">
-    <span class="spot-label">Focus:</span>
-    <button type="button" class="chip active" data-spot="sf">San Francisco</button>
+    <span class="spot-label">LA Focus:</span>
+    <button type="button" class="chip la-chip active" data-spot="la">Los Angeles Basin</button>
+    <button type="button" class="chip la-chip" data-spot="palisades">Palisades &amp; PCH</button>
+    <button type="button" class="chip la-chip" data-spot="eaton">Altadena &amp; Eaton</button>
+    <button type="button" class="chip la-chip" data-spot="sepulveda">Sepulveda &amp; LA River</button>
+    <button type="button" class="chip la-chip" data-spot="longbeach">Ballona &amp; Long Beach</button>
+    <span class="spot-sep" aria-hidden="true"></span>
+    <span class="spot-label">NorCal:</span>
+    <button type="button" class="chip" data-spot="sf">San Francisco</button>
     <button type="button" class="chip" data-spot="sac">Sacramento &amp; Rivers</button>
     <button type="button" class="chip" data-spot="oak">Oakland / East Bay</button>
     <button type="button" class="chip" data-spot="marin">Marin / Hwy 101</button>
@@ -364,35 +454,54 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
 
   <!-- TAB 1: DASHBOARD -->
   <section id="view-dash" class="view active">
+    <!-- Live NWS Official Alerts Panel -->
+    <div class="alerts-panel" id="nwsAlertsBox" role="region" aria-label="Live official National Weather Service alerts">
+      <div class="alerts-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="prov off">● Official NWS</span>
+          <strong id="nwsAlertsTitle" style="font-size:.92rem">Checking live National Weather Service alerts…</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.76rem">
+          <span class="mono" style="color:var(--muted)" id="nwsAlertsMeta">api.weather.gov</span>
+          <a id="nwsWfoLink" href="https://www.weather.gov/lox/" target="_blank" rel="noopener" class="btn-sm primary" style="padding:3px 10px;font-size:.74rem">NWS LOX →</a>
+        </div>
+      </div>
+      <div class="alerts-list" id="nwsAlertsList"></div>
+    </div>
+
     <div class="verdict-banner" id="verdict">
       <div class="verdict-top">
         <span class="badge calm" id="verdictBadge">LOADING</span>
-        <span class="card-sub mono" id="freshText" style="font-size:.76rem">Fetching live NOAA &amp; NWS data…</span>
+        <span class="card-sub mono" id="freshText" style="font-size:.76rem">Fetching live NOAA, NWS &amp; USGS data…</span>
       </div>
-      <h1 class="verdict-h" id="verdictTitle">Checking tides, rain, and local elevation…</h1>
+      <h1 class="verdict-h" id="verdictTitle">Checking live alerts, tides, rain, and gauges…</h1>
       <ul class="verdict-list" id="verdictList"></ul>
+      <div class="disclaimer-strip">
+        <span><strong>Screening tool only</strong> (not HEC-RAS and not an official emergency alert). Provenance: <span class="prov off">● Official</span> <span class="prov der">○ Derived</span> <span class="prov asm">▨ Assumed</span></span>
+        <span id="verdictOfficialLinks">Follow <a href="https://www.weather.gov/lox/" target="_blank" rel="noopener">NWS LOX</a>, <a href="https://alert.lacounty.gov/" target="_blank" rel="noopener">Alert LA County</a> &amp; <a href="https://protect.genasys.com/" target="_blank" rel="noopener">Genasys Protect</a>.</span>
+      </div>
     </div>
 
     <div class="kpi-grid">
       <div class="kpi">
-        <div class="kpi-top"><span>Gauge vs prediction</span><span class="prov off">Official</span></div>
+        <div class="kpi-top"><span>Live surge / residual</span><span class="prov off">● Official</span></div>
         <div class="kpi-val" id="sNow">—</div>
-        <div class="kpi-note" id="sNowNote">ft · NOAA CO-OPS 9414290</div>
+        <div class="kpi-note" id="sNowNote">ft · NOAA CO-OPS</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><span>30-day anomaly</span><span class="prov der">Derived</span></div>
+        <div class="kpi-top"><span>30-day anomaly</span><span class="prov der">○ Derived</span></div>
         <div class="kpi-val" id="sAnom">—</div>
         <div class="kpi-note" id="sAnomNote">ft · El Niño / Kelvin baseline</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><span>15-day peak tide</span><span class="prov der">Derived</span></div>
+        <div class="kpi-top"><span>15-day peak tide</span><span class="prov der">○ Derived</span></div>
         <div class="kpi-val" id="sMax">—</div>
         <div class="kpi-note" id="sMaxNote">ft MLLW · prediction + anomaly</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><span>7-day rain forecast</span><span class="prov off">Official</span></div>
+        <div class="kpi-top"><span>7-day rain forecast</span><span class="prov off">● Official</span></div>
         <div class="kpi-val" id="sRain">—</div>
-        <div class="kpi-note" id="sRainNote">inches · NWS San Francisco</div>
+        <div class="kpi-note" id="sRainNote">inches · NWS gridpoint</div>
       </div>
     </div>
 
@@ -401,14 +510,15 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
         <div class="card-head">
           <div>
             <h2 class="card-title">15-Day High Tide &amp; Rain Outlook</h2>
-            <p class="card-sub">Predicted daily peak tide (blue), +30-day anomaly (gold ring), and NWS daily rain</p>
+            <p class="card-sub" id="chartSub">Predicted daily peak tide (blue), +30-day anomaly (gold ring), station flood thresholds, and NWS daily rain</p>
           </div>
+          <span class="prov off" id="chartStationBadge">● NOAA MLLW</span>
         </div>
         <svg class="chart" id="chart" viewBox="0 0 1000 370" role="img" aria-label="15-day tide and rain forecast chart"></svg>
         <div class="legend">
-          <span><i style="background:var(--blue)"></i>NOAA predicted high</span>
-          <span><i style="border:2px solid var(--amber);background:transparent"></i>+ 30-day anomaly</span>
-          <span><i style="background:#7fc4ff;border-radius:2px"></i>NWS daily rain (in)</span>
+          <span><i style="background:var(--blue)"></i>● NOAA predicted high</span>
+          <span><i style="border:2px solid var(--amber);background:transparent"></i>○ + 30-day anomaly</span>
+          <span><i style="background:#7fc4ff;border-radius:2px"></i>● NWS daily rain (in)</span>
         </div>
       </div>
 
@@ -416,7 +526,7 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
         <div class="card-head">
           <div>
             <h2 class="card-title">Live Visual Verification</h2>
-            <p class="card-sub" id="miniCamSub">Nearest USGS river &amp; Caltrans cameras</p>
+            <p class="card-sub" id="miniCamSub">Nearest USGS river, AlertCA &amp; Caltrans cameras</p>
           </div>
           <button type="button" class="btn-sm primary" id="openAllCamsBtn">All cameras →</button>
         </div>
@@ -428,6 +538,32 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
         </p>
       </div>
     </div>
+
+    <!-- Los Angeles Deep Flood & Debris-Flow Intelligence (Visible on LA spots) -->
+    <div class="card la-intel-wrap" id="laIntelSection">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Los Angeles Basin Flood, Watershed &amp; Burn-Scar Intelligence</h2>
+          <p class="card-sub">Verified LACFCD/USACE flood infrastructure, CAL FIRE / USGS post-fire debris-flow corridors, live USGS stream gauges, and official LA emergency agencies.</p>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="prov off">● Official Ref &amp; Gauges</span>
+          <span class="prov der">○ Screening Corridors</span>
+        </div>
+      </div>
+
+      <div class="la-summary-bar" id="laSummaryBar"></div>
+
+      <div class="la-subtabs" id="laSubTabs" role="tablist">
+        <button type="button" class="chip active" data-latab="scars">Burn Scars &amp; Debris Flows (8)</button>
+        <button type="button" class="chip" data-latab="watersheds">Watersheds &amp; Dams (12)</button>
+        <button type="button" class="chip" data-latab="hotspots">Chronic Road &amp; Coastal Hotspots (17)</button>
+        <button type="button" class="chip" data-latab="gauges">Live USGS &amp; LACDPW Gauges</button>
+        <button type="button" class="chip" data-latab="resources">LA Emergency Agencies (15)</button>
+      </div>
+
+      <div id="laPanelBody"></div>
+    </div>
   </section>
 
   <!-- TAB 1B: INTELLIGENCE (UNDER/OVER-STREET CROSS-SECTION + DERIVED DATASETS) -->
@@ -437,16 +573,16 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
         <div class="card-head">
           <div>
             <h2 class="card-title" id="xsecTitle">Under-Street &amp; Over-Street Cross-Section</h2>
-            <p class="card-sub" id="xsecSub">Live USGS 3DEP LiDAR elevation + NOAA tide-lock horizon + nearest physical depth gauge</p>
+            <p class="card-sub" id="xsecSub">Live USGS 3DEP LiDAR elevation + NOAA tide-lock horizon + nearest physical stream/depth gauge</p>
           </div>
           <span class="badge calm" id="xsecBadge">GRAVITY DRAINING</span>
         </div>
         <svg id="xsecSvg" viewBox="0 0 820 330" style="width:100%;height:auto;display:block;border-radius:10px;background:#060c14;border:1px solid var(--border)" role="img" aria-label="Under-street and over-street vertical cross-section"></svg>
         <div class="legend" style="margin-top:10px">
-          <span><i style="background:#38a1ff"></i>Over-street ponding (LiDAR bowl)</span>
-          <span><i style="background:#2dd4bf"></i>Under-street gravity drainage</span>
-          <span><i style="background:#f87171"></i>Tide-locked outfall (&lt; 3 ft head)</span>
-          <span><i style="background:#a855f7"></i>Live USGS depth gauge</span>
+          <span><i style="background:#38a1ff"></i>○ Over-street ponding (LiDAR bowl)</span>
+          <span><i style="background:#2dd4bf"></i>○ Under-street gravity drainage</span>
+          <span><i style="background:#f87171"></i>▨ Assumed tide-locked (&lt; 3 ft head)</span>
+          <span><i style="background:#a855f7"></i>● Live USGS gauge</span>
         </div>
       </div>
 
@@ -454,30 +590,30 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
         <div class="card-head" style="margin-bottom:0">
           <div>
             <h2 class="card-title">3-Signal Triangulation</h2>
-            <p class="card-sub">LiDAR + Physical Depth Gauge + Live Camera</p>
+            <p class="card-sub">LiDAR + Live USGS Gauge + Live Camera</p>
           </div>
           <button type="button" class="btn-sm primary" id="exportIntelBtn">Export JSON</button>
         </div>
         <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-bottom:0;gap:10px">
           <div class="kpi" style="padding:12px">
-            <div class="kpi-top"><span>LiDAR Ground</span><span class="prov off">3DEP</span></div>
+            <div class="kpi-top"><span>LiDAR Ground</span><span class="prov off">● 3DEP</span></div>
             <div class="kpi-val" style="font-size:1.35rem" id="ixGround">—</div>
-            <div class="kpi-note">ft NAVD88 (bare earth)</div>
+            <div class="kpi-note" id="ixGroundNote">ft NAVD88 (bare earth)</div>
           </div>
           <div class="kpi" style="padding:12px">
-            <div class="kpi-top"><span>Tide Head</span><span class="prov der">Under-St</span></div>
+            <div class="kpi-top"><span>Tide Head</span><span class="prov asm">▨ &lt;3 ft lock</span></div>
             <div class="kpi-val" style="font-size:1.35rem" id="ixHead">—</div>
-            <div class="kpi-note" id="ixHeadNote">ground minus peak tide</div>
+            <div class="kpi-note" id="ixHeadNote">ground MLLW minus peak tide</div>
           </div>
           <div class="kpi" style="padding:12px">
-            <div class="kpi-top"><span>Depth Gauge</span><span class="prov off">USGS IV</span></div>
-            <div class="kpi-val" style="font-size:1.35rem" id="ixGauge">—</div>
+            <div class="kpi-top"><span>Stream Gauge</span><span class="prov off">● USGS IV</span></div>
+            <div class="kpi-val" style="font-size:1.25rem" id="ixGauge">—</div>
             <div class="kpi-note" id="ixGaugeNote">nearest live gauge</div>
           </div>
           <div class="kpi" style="padding:12px">
-            <div class="kpi-top"><span>Classification</span><span class="prov der">Derived</span></div>
+            <div class="kpi-top"><span>Classification</span><span class="prov der">○ Derived</span></div>
             <div class="kpi-val" style="font-size:1.05rem;line-height:1.25" id="ixClass">—</div>
-            <div class="kpi-note" id="ixClassNote">over-street vs under-street</div>
+            <div class="kpi-note" id="ixClassNote">corridor hazard profile</div>
           </div>
         </div>
         <div id="ixCamBox" style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface-2)">
@@ -489,20 +625,20 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Derived Flood Intelligence Matrix (LiDAR × Depth Gauges × Live Cameras)</h2>
-          <p class="card-sub">Every ranked street low spot paired automatically with its vertical class (over-street bowl vs under-street pit), nearest live USGS depth gauge, and nearest live camera. Click any row to inspect its vertical slice.</p>
+          <h2 class="card-title" id="intelMatrixTitle">Derived Flood Intelligence Matrix (LiDAR × Live USGS Gauges × Live Cameras)</h2>
+          <p class="card-sub" id="intelMatrixSub">Ranked flood &amp; debris-flow corridors paired automatically with nearest live USGS stream/depth gauge and nearest live public camera. Click any row to inspect its vertical slice.</p>
         </div>
         <span class="live-pill" id="gaugeCountPill"><span class="live-dot" style="background:#a855f7;box-shadow:0 0 8px #a855f7"></span><span id="gaugeCountText">Loading USGS gauges…</span></span>
       </div>
-      <div class="table-scroll" style="max-height:420px">
+      <div class="table-scroll" style="max-height:440px">
         <table id="intelTable">
           <thead>
             <tr>
               <th class="r">#</th>
               <th>Location</th>
-              <th>Vertical Class</th>
-              <th class="r">LiDAR Depth</th>
-              <th>Nearest Live Gauge</th>
+              <th>Hazard / Vertical Class</th>
+              <th class="r" id="intelCol4">Trigger / Depth</th>
+              <th>Nearest Live USGS Gauge</th>
               <th>Nearest Live Camera</th>
             </tr>
           </thead>
@@ -515,29 +651,29 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
   <!-- TAB 2: LIVE CAMERAS -->
   <section id="view-cams" class="view">
     <div class="toolbar">
-      <button type="button" class="chip active" data-feed="all">All nearby (USGS + Caltrans + AlertCA)</button>
+      <button type="button" class="chip active" data-feed="all">All nearby (Caltrans + AlertCA + USGS)</button>
       <button type="button" class="chip" data-feed="usgs">USGS Rivers (1,443 US)</button>
       <button type="button" class="chip" data-feed="alertca">AlertCalifornia (1,310 CA)</button>
       <select id="caltransSelect" aria-label="Caltrans District">
-        <option value="4" selected>Caltrans D4: SF Bay Area</option>
+        <option value="7" selected>Caltrans D7: Los Angeles &amp; Ventura</option>
+        <option value="12">Caltrans D12: Orange County</option>
+        <option value="8">Caltrans D8: Inland Empire</option>
+        <option value="4">Caltrans D4: SF Bay Area</option>
         <option value="3">Caltrans D3: Sacramento &amp; Rivers</option>
         <option value="1">Caltrans D1: North Coast (Eel / Russian)</option>
         <option value="2">Caltrans D2: Redding / Shasta</option>
         <option value="5">Caltrans D5: Central Coast</option>
         <option value="6">Caltrans D6: Fresno / San Joaquin</option>
-        <option value="7">Caltrans D7: Los Angeles</option>
-        <option value="8">Caltrans D8: Inland Empire</option>
         <option value="9">Caltrans D9: Eastern Sierra</option>
         <option value="10">Caltrans D10: Stockton / Delta</option>
         <option value="11">Caltrans D11: San Diego</option>
-        <option value="12">Caltrans D12: Orange County</option>
       </select>
-      <label class="pill-toggle"><input type="checkbox" id="camWaterOnly"> Water &amp; bridges only</label>
+      <label class="pill-toggle"><input type="checkbox" id="camWaterOnly"> Flood corridors &amp; bridges only</label>
       <label class="pill-toggle"><input type="checkbox" id="camAutoRefresh" checked> Auto 60s</label>
-      <input type="search" id="camSearch" placeholder="Search river, highway, bridge, city…">
+      <input type="search" id="camSearch" placeholder="Search PCH, Topanga, 710, river, bridge…">
       <button type="button" class="btn-sm primary" id="camRefreshBtn">Refresh frames</button>
     </div>
-    <p class="card-sub mono" id="camStatus" style="margin-bottom:14px;font-size:.78rem">Loading USGS HIVIS &amp; Caltrans live cameras…</p>
+    <p class="card-sub mono" id="camStatus" style="margin-bottom:14px;font-size:.78rem">Loading Caltrans, AlertCalifornia &amp; USGS HIVIS live cameras…</p>
     <div class="cam-grid" id="camGrid"></div>
   </section>
 
@@ -549,11 +685,14 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
       <div class="map-hud-top">
         <div class="map-hud-group" id="layers">
           <label class="layer-chip on"><input type="checkbox" data-l="cam" checked><span class="layer-dot" style="background:#2dd4bf"></span>Cameras</label>
-          <label class="layer-chip on"><input type="checkbox" data-l="gauge" checked><span class="layer-dot" style="background:#a855f7"></span>Depth Gauges</label>
-          <label class="layer-chip on"><input type="checkbox" data-l="hot" checked><span class="layer-dot" style="background:#fbbf24"></span>Low Spots</label>
-          <label class="layer-chip on"><input type="checkbox" data-l="drain" checked><span class="layer-dot" style="background:#38a1ff"></span>Top 500 Drains</label>
-          <label class="layer-chip"><input type="checkbox" data-l="f311"><span class="layer-dot" style="background:#f87171"></span>311 Floods</label>
-          <label class="layer-chip"><input type="checkbox" data-l="zone"><span class="layer-dot" style="background:#818cf8"></span>100-yr Zone</label>
+          <label class="layer-chip on"><input type="checkbox" data-l="gauge" checked><span class="layer-dot" style="background:#a855f7"></span>USGS Gauges</label>
+          <label class="layer-chip on" data-region="la"><input type="checkbox" data-l="burn" checked><span class="layer-dot" style="background:#fb7185"></span>Burn Scars</label>
+          <label class="layer-chip on" data-region="la"><input type="checkbox" data-l="watershed" checked><span class="layer-dot" style="background:#38bdf8"></span>Dams &amp; Rivers</label>
+          <label class="layer-chip on" data-region="la"><input type="checkbox" data-l="lahot" checked><span class="layer-dot" style="background:#f59e0b"></span>LA Hotspots</label>
+          <label class="layer-chip on" data-region="sf"><input type="checkbox" data-l="hot" checked><span class="layer-dot" style="background:#fbbf24"></span>Low Spots</label>
+          <label class="layer-chip on" data-region="sf"><input type="checkbox" data-l="drain" checked><span class="layer-dot" style="background:#38a1ff"></span>Top 500 Drains</label>
+          <label class="layer-chip" data-region="sf"><input type="checkbox" data-l="f311"><span class="layer-dot" style="background:#f87171"></span>311 Floods</label>
+          <label class="layer-chip" data-region="sf"><input type="checkbox" data-l="zone"><span class="layer-dot" style="background:#818cf8"></span>100-yr Zone</label>
         </div>
 
         <div class="map-hud-group">
@@ -565,19 +704,19 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
 
       <aside class="map-drawer" id="mapDrawer">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <div style="display:flex;gap:5px">
-            <button type="button" class="chip active" data-side="hot">Low Spots</button>
-            <button type="button" class="chip" data-side="zone">Zones</button>
-            <button type="button" class="chip" data-side="cams">Cameras</button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="chip active" data-side="hot" id="sideHotBtn">LA Hotspots</button>
+            <button type="button" class="chip" data-side="zone" id="sideZoneBtn">Scars &amp; Dams</button>
+            <button type="button" class="chip" data-side="cams" id="sideCamsBtn">Cameras</button>
           </div>
-          <a class="btn-sm" href="data/top500_drains.csv" download>CSV</a>
+          <a class="btn-sm" id="sfCsvLink" href="data/top500_drains.csv" download style="display:none">CSV</a>
         </div>
-        <input type="search" id="drawerSearch" placeholder="Filter places, streets, or cameras…">
+        <input type="search" id="drawerSearch" placeholder="Filter hotspots, burn scars, dams, or cameras…">
         <div class="table-scroll" id="sideHot">
-          <table id="hotTable"><thead><tr><th class="r">#</th><th>Location</th><th class="r">Depth</th><th class="r">311</th></tr></thead><tbody></tbody></table>
+          <table id="hotTable"><thead><tr id="hotTableHead"><th class="r">#</th><th>Corridor</th><th>Class</th></tr></thead><tbody></tbody></table>
         </div>
         <div class="table-scroll" id="sideZone" style="display:none">
-          <table id="zoneTable"><thead><tr><th>Neighborhood</th><th class="r">Drains</th></tr></thead><tbody></tbody></table>
+          <table id="zoneTable"><thead><tr id="zoneTableHead"><th>Feature</th><th class="r">Detail</th></tr></thead><tbody></tbody></table>
         </div>
         <div class="table-scroll" id="sideCams" style="display:none">
           <table id="camTable"><thead><tr><th>Camera</th><th class="r">Dist</th></tr></thead><tbody></tbody></table>
@@ -585,7 +724,7 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
       </aside>
 
       <div class="map-hud-bottom" id="mapHudBottom">
-        <strong id="mapHudSpot">San Francisco</strong>
+        <strong id="mapHudSpot">Los Angeles Basin</strong>
         <span id="mapHudInfo">Click anywhere on the map to read live USGS 3DEP LiDAR elevation &amp; under-street tide-lock</span>
         <button type="button" class="btn-sm primary" id="mapInspectBtn" style="padding:3px 9px;font-size:.72rem">Vertical Slice →</button>
       </div>
@@ -596,7 +735,7 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
   <section id="view-prep" class="view">
     <div class="prep-grid">
       <div>
-        <h2 class="card-title" style="margin-bottom:12px">Actionable Prep Checklist</h2>
+        <h2 class="card-title" id="prepTitle" style="margin-bottom:12px">Actionable Prep Checklist</h2>
         <div class="step-list" id="steps"></div>
       </div>
       <div class="card">
@@ -635,11 +774,11 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
 <footer>
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
     <span><strong>Waterline</strong> · Street-level flood screening by <a href="https://craigmerry.com/">Craig Merry</a> · <a href="https://github.com/craigm26/waterline">Open source (MIT)</a></span>
-    <span>Screening model only, not an official emergency alert. Follow <a href="https://www.alertsf.org/">AlertSF</a> &amp; <a href="https://www.weather.gov/mtr/">NWS</a>.</span>
+    <span id="footerAgencyLinks">Screening model only, not an official emergency alert. Follow <a href="https://www.weather.gov/lox/" target="_blank" rel="noopener">NWS LOX</a>, <a href="https://alert.lacounty.gov/" target="_blank" rel="noopener">Alert LA County</a>, <a href="https://emergency.lacity.gov/" target="_blank" rel="noopener">NotifyLA</a> &amp; <a href="https://protect.genasys.com/" target="_blank" rel="noopener">Genasys Protect</a>.</span>
   </div>
   <details>
-    <summary>Method, official data sources &amp; project history</summary>
-    <p style="margin:8px 0">Tides come live from NOAA CO-OPS (9414290), rain from NWS gridpoint MTR 85,105, street bowls and drains from USGS 3DEP 1m/5m bare-earth lidar, and visual verification from USGS HIVIS (1,443 nationwide river cameras) and Caltrans CWWP2 Districts 1–12. <a href="build-day/">View the archived Oct 25 build-day demo.</a></p>
+    <summary>Method, verified datums, official data sources &amp; project history</summary>
+    <p id="footerMethodNote" style="margin:8px 0">Tides and datums come live from NOAA CO-OPS (Santa Monica 9410840: ft MLLW = ft NAVD88 + 0.19; LA Outer Harbor 9410660: +0.20; San Francisco 9414290: −0.06), active alerts and rainfall from NWS (LOX / MTR / STO), live stream gauges from USGS NWIS, bare-earth elevation from USGS 3DEP 1m/5m lidar, and visual verification from Caltrans CWWP2 Districts 1–12, AlertCalifornia (1,310 cameras), and USGS HIVIS (1,443 river cameras). <a href="build-day/">View the archived Oct 25 build-day demo.</a></p>
     <div class="sources-grid" id="sources"></div>
   </details>
 </footer>
@@ -647,39 +786,97 @@ details summary { cursor: pointer; color: var(--fg); font-weight: 600; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 "use strict";
-const TH = { nws_minor: 7.04, nos_minor: 7.71, nos_moderate: 8.64, nos_major: 9.91 };
+
+// Verified NOAA CO-OPS MDAPI datums (ft STND) & flood thresholds (ft MLLW).
+// Datum sign convention (CLAUDE.md rule 6): ft MLLW = ft NAVD88 + (NAVD88_STND - MLLW_STND)
+const STATIONS = {
+  "9410840": {
+    id: "9410840", name: "Santa Monica Pier (9410840)", lat: 34.0083, lon: -118.5000,
+    navdToMllw: 0.19, // NAVD88 2.63 - MLLW 2.44 ft STND
+    th: { nws_minor: 7.03, nos_minor: 7.28, nos_moderate: 8.22, nos_major: 9.48 }
+  },
+  "9410660": {
+    id: "9410660", name: "LA Outer Harbor (9410660)", lat: 33.7200, lon: -118.2720,
+    navdToMllw: 0.20, // NAVD88 4.03 - MLLW 3.83 ft STND
+    th: { nws_minor: 6.99, nos_minor: 7.35, nos_moderate: 8.28, nos_major: 9.55 }
+  },
+  "9414290": {
+    id: "9414290", name: "San Francisco (9414290)", lat: 37.8063, lon: -122.4659,
+    navdToMllw: -0.06, // NAVD88 5.92 - MLLW 5.98 ft STND
+    th: { nws_minor: 7.04, nos_minor: 7.71, nos_moderate: 8.64, nos_major: 9.91 }
+  },
+  "9414750": {
+    id: "9414750", name: "Alameda / Oakland (9414750)", lat: 37.7717, lon: -122.2983,
+    navdToMllw: 0.23, // NAVD88 3.56 - MLLW 3.33 ft STND
+    th: { nos_minor: 8.50, nos_moderate: 9.42, nos_major: 10.70 }
+  },
+  "9415144": {
+    id: "9415144", name: "Port Chicago / Delta (9415144)", lat: 38.0560, lon: -122.0395,
+    navdToMllw: -1.10, // NAVD88 2.89 - MLLW 3.99 ft STND
+    th: { nos_minor: 6.75, nos_moderate: 7.68, nos_major: 8.95 }
+  },
+  "9414523": {
+    id: "9414523", name: "Redwood City / S. Bay (9414523)", lat: 37.5067, lon: -122.2100,
+    navdToMllw: 1.18, // NAVD88 7.92 - MLLW 6.74 ft STND
+    th: { nws_minor: 10.16 }
+  }
+};
 const TH_LABEL = { nws_minor: "NWS minor", nos_minor: "NOS minor", nos_moderate: "NOS mod", nos_major: "NOS major" };
-const PLAZA = 10.04;
 const COOPS = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter";
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const fmtFt = (v, sign) => (sign && v >= 0 ? "+" : "") + v.toFixed(2);
+const fmtNum = (v) => Number.isFinite(v) ? Math.round(v).toLocaleString("en-US") : "—";
 
-let F = null, CITY = null, map = null, layers = {};
+let F = null, CITY = null, LA = null, map = null, layers = {};
 const forecastCache = {};
+const alertsCache = {};
+const gaugeCache = {};
+let activeAlerts = [];
+let activeAlertsError = null;
+let activeLaTab = "scars";
+let spotSeq = 0;
+let sliceSeq = 0;
+
 const SPOTS = {
-  sf:    { id: "sf",    name: "San Francisco",        lat: 37.7636, lon: -122.4148, zoom: 12, dist: 4, station: "9414290", stationName: "San Francisco (9414290)", grid: "MTR/85,105" },
-  sac:   { id: "sac",   name: "Sacramento & Rivers",  lat: 38.5816, lon: -121.4944, zoom: 11, dist: 3, station: "9415144", stationName: "Port Chicago / Delta (9415144)", grid: null, riverLid: "SACC1", riverName: "Sacramento River at I St" },
-  oak:   { id: "oak",   name: "Oakland / East Bay",   lat: 37.8044, lon: -122.2712, zoom: 12, dist: 4, station: "9414750", stationName: "Alameda / Oakland (9414750)", grid: null },
-  marin: { id: "marin", name: "Marin / Hwy 101",      lat: 37.8913, lon: -122.5177, zoom: 12, dist: 4, station: "9414290", stationName: "Golden Gate / Marin (9414290)", grid: null },
-  sj:    { id: "sj",    name: "San Jose / South Bay", lat: 37.3382, lon: -121.8863, zoom: 11, dist: 4, station: "9414523", stationName: "Redwood City / S. Bay (9414523)", grid: null },
+  la:        { id: "la",        region: "la",     name: "Los Angeles Basin",     lat: 34.0522, lon: -118.2437, zoom: 11, dist: 7, station: "9410840", stationName: "Santa Monica Pier (9410840)", grid: null, nwsZone: "CAC037", wfo: "LOX" },
+  palisades: { id: "palisades", region: "la",     name: "Palisades & PCH",       lat: 34.0450, lon: -118.5550, zoom: 12, dist: 7, station: "9410840", stationName: "Santa Monica Pier (9410840)", grid: null, nwsZone: "CAC037", wfo: "LOX" },
+  eaton:     { id: "eaton",     region: "la",     name: "Altadena & Eaton",      lat: 34.1950, lon: -118.1250, zoom: 12, dist: 7, station: "9410840", stationName: "Santa Monica Pier (9410840)", grid: null, nwsZone: "CAC037", wfo: "LOX" },
+  sepulveda: { id: "sepulveda", region: "la",     name: "Sepulveda & LA River",  lat: 34.1650, lon: -118.4720, zoom: 12, dist: 7, station: "9410840", stationName: "Santa Monica Pier (9410840)", grid: null, nwsZone: "CAC037", wfo: "LOX" },
+  longbeach: { id: "longbeach", region: "la",     name: "Ballona & Long Beach",  lat: 33.8350, lon: -118.2500, zoom: 11, dist: 7, station: "9410660", stationName: "LA Outer Harbor (9410660)",   grid: null, nwsZone: "CAC037", wfo: "LOX" },
+  sf:        { id: "sf",        region: "sf",     name: "San Francisco",         lat: 37.7636, lon: -122.4148, zoom: 12, dist: 4, station: "9414290", stationName: "San Francisco (9414290)",     grid: "MTR/85,105", nwsZone: null, wfo: "MTR" },
+  sac:       { id: "sac",       region: "norcal", name: "Sacramento & Rivers",   lat: 38.5816, lon: -121.4944, zoom: 11, dist: 3, station: "9415144", stationName: "Port Chicago / Delta (9415144)", grid: null, nwsZone: null, wfo: "STO", riverLid: "SACC1", riverName: "Sacramento River at I St" },
+  oak:       { id: "oak",       region: "norcal", name: "Oakland / East Bay",    lat: 37.8044, lon: -122.2712, zoom: 12, dist: 4, station: "9414750", stationName: "Alameda / Oakland (9414750)", grid: null, nwsZone: null, wfo: "MTR" },
+  marin:     { id: "marin",     region: "norcal", name: "Marin / Hwy 101",       lat: 37.8913, lon: -122.5177, zoom: 12, dist: 4, station: "9414290", stationName: "Golden Gate / Marin (9414290)", grid: null, nwsZone: null, wfo: "MTR" },
+  sj:        { id: "sj",        region: "norcal", name: "San Jose / South Bay",  lat: 37.3382, lon: -121.8863, zoom: 11, dist: 4, station: "9414523", stationName: "Redwood City / S. Bay (9414523)", grid: null, nwsZone: null, wfo: "MTR" },
 };
-let activeSpot = { ...SPOTS.sf };
-let activeDist = 4;
+
+const initParam = new URLSearchParams(location.search).get("spot");
+let activeSpot = { ...(SPOTS[initParam] || SPOTS.la) };
+let activeDist = activeSpot.dist;
 let activeFeed = "all";
 const camCache = {};
 let usgsCache = null;
 let alertCaCache = null;
 let camTick = Math.floor(Date.now() / 1000);
 let modalCam = null;
-const WATER_RE = /bridge|river|creek|bay|causeway|coast|beach|embarcadero|marina|harbor|pier|slough|delta|levee|channel|pocket|natomas|dumbarton|san mateo|golden gate|bayshore|tunnel|underpass|alemany|cesar chavez|sutro|101|280|80|5\b/i;
+
+const WATER_RE = /bridge|river|creek|bay|causeway|coast|beach|embarcadero|marina|harbor|pier|slough|delta|levee|channel|pocket|natomas|dumbarton|san mateo|golden gate|bayshore|tunnel|underpass|alemany|cesar chavez|sutro|pch|pacific coast|topanga|malibu|ballona|sepulveda|arroyo|tujunga|palisades|eaton|altadena|dominguez|compton|hondo|gabriel|verdugo|venice|long beach|seal beach|woodley|burbank|carson|artesia|710|110|405|210|101|280|80|10\b|5\b/i;
+
+const isLA = (spot = activeSpot) => spot.region === "la";
+const stationMeta = (stId) => STATIONS[stId] || STATIONS["9414290"];
+const activeTH = () => stationMeta(activeSpot.station).th;
+const primaryMinorThreshold = (th) => th.nws_minor ?? th.nos_minor ?? 7.03;
 
 // ---------- Tab navigation ----------
 function switchTab(tab) {
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
   document.querySelector("main.wrap").classList.toggle("map-full", tab === "map");
-  if (tab === "map" && map) setTimeout(() => map.invalidateSize(), 80);
+  if (tab === "map") {
+    window.scrollTo(0, 0);
+    if (map) setTimeout(() => map.invalidateSize(), 80);
+  }
 }
 document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 $("openAllCamsBtn").addEventListener("click", () => switchTab("cams"));
@@ -708,9 +905,7 @@ $("mapThemeBtn").addEventListener("click", () => {
   basemapIdx = (basemapIdx + 1) % BASEMAPS.length;
   const bm = BASEMAPS[basemapIdx];
   $("mapThemeBtn").textContent = bm.label;
-  if (map && baseTileLayer) {
-    baseTileLayer.setUrl(bm.url);
-  }
+  if (map && baseTileLayer) baseTileLayer.setUrl(bm.url);
 });
 $("fullscreenBtn").addEventListener("click", () => {
   const stage = $("mapStage");
@@ -729,6 +924,129 @@ $("drawerSearch").addEventListener("input", () => {
   });
 });
 
+// ---------- Live NWS Active Alerts ----------
+const SEV_RANK = { Extreme: 0, Severe: 1, Moderate: 2, Minor: 3, Unknown: 4 };
+const URG_RANK = { Immediate: 0, Expected: 1, Future: 2, Past: 3, Unknown: 4 };
+
+async function fetchLiveNWSAlerts(spot, forceLive, seq = spotSeq) {
+  const key = `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}:${spot.nwsZone || ""}`;
+  if (!forceLive && alertsCache[key]) {
+    if (seq !== spotSeq) return [];
+    activeAlerts = alertsCache[key];
+    activeAlertsError = null;
+    renderNWSAlerts();
+    return activeAlerts;
+  }
+  $("nwsAlertsTitle").textContent = `Checking live NWS alerts for ${spot.name}…`;
+  $("nwsAlertsList").innerHTML = "";
+  const ptUrl = `https://api.weather.gov/alerts/active?point=${spot.lat.toFixed(4)},${spot.lon.toFixed(4)}`;
+  const zoneUrl = spot.nwsZone ? `https://api.weather.gov/alerts/active?zone=${spot.nwsZone}` : null;
+  try {
+    const reqs = [getJSON(ptUrl)];
+    if (zoneUrl) reqs.push(getJSON(zoneUrl).catch(() => ({ features: [] })));
+    const results = await Promise.all(reqs);
+    if (seq !== spotSeq) return [];
+    const pointIds = new Set((results[0]?.features || []).map((f) => f.properties?.id || f.id));
+    const seen = new Map();
+    for (const res of results) {
+      for (const f of (res?.features || [])) {
+        const p = f.properties || {};
+        const id = p.id || f.id || `${p.event}-${p.onset}`;
+        if (!seen.has(id)) {
+          seen.set(id, {
+            id,
+            event: p.event || "Weather Alert",
+            severity: p.severity || "Unknown",
+            urgency: p.urgency || "Unknown",
+            certainty: p.certainty || "",
+            headline: p.headline || p.event || "",
+            description: p.description || "",
+            instruction: p.instruction || "",
+            areaDesc: p.areaDesc || "",
+            senderName: p.senderName || "National Weather Service",
+            expires: p.expires || p.ends || "",
+            onset: p.onset || p.effective || "",
+            atPoint: pointIds.has(id),
+          });
+        }
+      }
+    }
+    const sorted = Array.from(seen.values()).sort((a, b) => {
+      const s = (SEV_RANK[a.severity] ?? 4) - (SEV_RANK[b.severity] ?? 4);
+      if (s !== 0) return s;
+      const u = (URG_RANK[a.urgency] ?? 4) - (URG_RANK[b.urgency] ?? 4);
+      if (u !== 0) return u;
+      return (b.atPoint ? 1 : 0) - (a.atPoint ? 1 : 0);
+    });
+    alertsCache[key] = sorted;
+    if (seq !== spotSeq) return [];
+    activeAlerts = sorted;
+    activeAlertsError = null;
+  } catch (e) {
+    if (seq !== spotSeq) return [];
+    console.warn("NWS active alerts fetch failed", e);
+    activeAlerts = [];
+    activeAlertsError = "Live NWS alerts feed could not be reached — check weather.gov directly.";
+  }
+  renderNWSAlerts();
+  return activeAlerts;
+}
+
+function fmtAlertTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
+  } catch { return iso; }
+}
+
+function renderNWSAlerts() {
+  const box = $("nwsAlertsBox");
+  const wfo = (activeSpot.wfo || (isLA() ? "LOX" : "MTR")).toLowerCase();
+  const wfoLabel = wfo.toUpperCase();
+  $("nwsWfoLink").href = `https://www.weather.gov/${wfo}/`;
+  $("nwsWfoLink").textContent = `NWS ${wfoLabel} →`;
+  $("nwsAlertsMeta").textContent = activeSpot.nwsZone ? `Point + Zone ${activeSpot.nwsZone} · live` : `Point (${activeSpot.lat.toFixed(2)}, ${activeSpot.lon.toFixed(2)}) · live`;
+
+  if (activeAlertsError) {
+    box.className = "alerts-panel";
+    $("nwsAlertsTitle").textContent = activeAlertsError;
+    $("nwsAlertsList").innerHTML = "";
+    return;
+  }
+  if (!activeAlerts.length) {
+    box.className = "alerts-panel";
+    $("nwsAlertsTitle").textContent = `No active official NWS alerts for ${activeSpot.name}${activeSpot.nwsZone ? ` (${activeSpot.nwsZone})` : ""} right now.`;
+    $("nwsAlertsList").innerHTML = "";
+    return;
+  }
+
+  const hasSevere = activeAlerts.some((a) => a.severity === "Extreme" || a.severity === "Severe" || /Warning/i.test(a.event));
+  const hasWatch = activeAlerts.some((a) => /Watch|Advisory/i.test(a.event));
+  box.className = `alerts-panel ${hasSevere ? "has-severe" : hasWatch ? "has-watch" : ""}`;
+  const floodCount = activeAlerts.filter((a) => /flood|debris|surf|tsunami/i.test(a.event)).length;
+  $("nwsAlertsTitle").textContent = `${activeAlerts.length} Active Official NWS Alert${activeAlerts.length === 1 ? "" : "s"} (${activeSpot.nwsZone ? `LA County ${activeSpot.nwsZone}` : activeSpot.name}${floodCount ? ` · ${floodCount} flood/coastal` : ""})`;
+
+  $("nwsAlertsList").innerHTML = activeAlerts.slice(0, 8).map((a) => {
+    const sevCls = `sev-${(a.severity || "minor").toLowerCase()}`;
+    const badgeCls = (a.severity === "Extreme" || a.severity === "Severe" || /Warning/i.test(a.event)) ? "act" : a.severity === "Moderate" ? "watch" : "info";
+    const areaShort = a.areaDesc.length > 110 ? a.areaDesc.slice(0, 110) + "…" : a.areaDesc;
+    return `
+      <div class="alert-card ${sevCls}">
+        <div class="alert-top">
+          <span class="alert-event">${esc(a.event)}</span>
+          <span class="badge ${badgeCls}" style="font-size:.64rem;padding:2px 8px">${esc(a.severity)} · ${esc(a.urgency)}</span>
+        </div>
+        <div class="alert-headline">${esc(a.headline)}</div>
+        <div class="alert-meta">
+          ${a.atPoint ? `<span style="color:#fca5a5;font-weight:700">Covers focus spot</span>` : `<span>County zone ${esc(activeSpot.nwsZone || "")}</span>`}
+          ${a.expires ? `<span>Until ${esc(fmtAlertTime(a.expires))}</span>` : ""}
+        </div>
+        ${areaShort ? `<div style="font-size:.72rem;color:var(--muted)">${esc(areaShort)}</div>` : ""}
+        ${(a.description || a.instruction) ? `<details><summary>Read official NWS text</summary><pre>${esc([a.instruction, a.description].filter(Boolean).join("\n\n"))}</pre></details>` : ""}
+      </div>`;
+  }).join("");
+}
+
 // ---------- NOAA + NWS Forecast ----------
 const pacific = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d).replace(",", "");
 const ymdhm = (d) => pacific(d).replace(/-/g, "").replace(" ", "%20");
@@ -737,6 +1055,7 @@ async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new E
 
 function perDay(series, how) {
   const acc = {};
+  if (!series?.values) return acc;
   for (const v of series.values) {
     const [start, dur] = v.validTime.split("/");
     const t0 = new Date(start);
@@ -758,8 +1077,10 @@ async function resolveNWSGrid(spot) {
 
 async function liveForecast(spot) {
   const now = new Date(), begin = new Date(now - 30 * 864e5), end = new Date(now.getTime() + 15 * 864e5);
-  const st = spot.station || "9414290";
-  const nwsUrl = await resolveNWSGrid(spot).catch(() => `https://api.weather.gov/gridpoints/MTR/85,105`);
+  const st = spot.station || "9410840";
+  const stMeta = stationMeta(st);
+  const th = stMeta.th;
+  const nwsUrl = await resolveNWSGrid(spot).catch(() => null);
   const urls = {
     obs: coopsUrl(st, "water_level", begin, now),
     pred: coopsUrl(st, "predictions", begin, now, "&interval=6"),
@@ -771,20 +1092,22 @@ async function liveForecast(spot) {
     : Promise.resolve(null);
   const [obs, pred, hilo, nws, river] = await Promise.all([
     getJSON(urls.obs), getJSON(urls.pred), getJSON(urls.hilo),
-    getJSON(urls.nws).catch(() => null), riverPromise
+    urls.nws ? getJSON(urls.nws).catch(() => null) : Promise.resolve(null),
+    riverPromise
   ]);
-  const p = new Map(pred.predictions.map((r) => [r.t, +r.v]));
-  const res = obs.data.filter((r) => r.v !== "" && p.has(r.t)).map((r) => [r.t, +r.v - p.get(r.t)]);
+  const p = new Map((pred.predictions || []).map((r) => [r.t, +r.v]));
+  const res = (obs.data || []).filter((r) => r.v !== "" && p.has(r.t)).map((r) => [r.t, +r.v - p.get(r.t), +r.v]);
   if (!res.length) throw new Error("no matched water levels");
   const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  const latestRec = res[res.length - 1];
   const anomaly = {
     mean_30d_ft: +mean(res.map((x) => x[1])).toFixed(2),
-    latest: { t: res[res.length - 1][0], residual_ft: +res[res.length - 1][1].toFixed(2) },
+    latest: { t: latestRec[0], residual_ft: +latestRec[1].toFixed(2), observed_ft: +latestRec[2].toFixed(2) },
     source: urls.obs,
   };
-  const hl = hilo.predictions.map((r) => ({ t: r.t, ft: +r.v, type: r.type }));
-  const rain = nws ? perDay(nws.properties.quantitativePrecipitation, "sum") : {};
-  const chance = nws ? perDay(nws.properties.probabilityOfPrecipitation, "max") : {};
+  const hl = (hilo.predictions || []).map((r) => ({ t: r.t, ft: +r.v, type: r.type }));
+  const rain = nws ? perDay(nws.properties?.quantitativePrecipitation, "sum") : {};
+  const chance = nws ? perDay(nws.properties?.probabilityOfPrecipitation, "max") : {};
   const days = [];
   for (let i = 0; i < 15; i++) {
     const day = pacific(new Date(now.getTime() + i * 864e5)).slice(0, 10);
@@ -794,7 +1117,7 @@ async function liveForecast(spot) {
     const w = +(top.ft + anomaly.mean_30d_ft).toFixed(2);
     days.push({
       date: day, high: { t: top.t, predicted_ft: top.ft, with_anomaly_ft: w },
-      over: Object.keys(TH).filter((k) => w >= TH[k]),
+      over: Object.keys(th).filter((k) => w >= th[k]),
       rain_in: day in rain ? +(rain[day] / 25.4).toFixed(2) : null,
       rain_chance_pct: day in chance ? Math.round(chance[day]) : null,
     });
@@ -802,85 +1125,180 @@ async function liveForecast(spot) {
   const riverObs = river?.status?.observed?.primary;
   const riverCat = river?.status?.observed?.floodCategory;
   return {
-    spotName: spot.name, stationName: spot.stationName || `NOAA ${st}`,
+    spotName: spot.name, stationId: st, stationName: spot.stationName || stMeta.name,
+    thresholds: th, navdToMllw: stMeta.navdToMllw,
     river: Number.isFinite(riverObs) ? { name: spot.riverName || spot.riverLid, ft: riverObs, category: riverCat || "no_flooding" } : null,
     generated_at: now.toISOString(), live: true, anomaly, days, hilo: hl,
-    sources: { tide_predictions: urls.hilo, water_level: urls.obs, rain: { url: urls.nws, grid: spot.name } }
+    sources: { tide_predictions: urls.hilo, water_level: urls.obs, rain: { url: urls.nws || `https://www.weather.gov/${(spot.wfo || "lox").toLowerCase()}/`, grid: spot.name } }
   };
 }
 
-async function loadForecast(forceLive) {
-  const key = `${activeSpot.id || activeSpot.name}-${activeSpot.station}`;
-  $("freshText").textContent = `Fetching live NOAA & NWS for ${activeSpot.name}…`;
+async function loadForecast(forceLive, seq = spotSeq) {
+  const spot = { ...activeSpot };
+  const key = `${spot.id || spot.name}-${spot.station}`;
+  $("freshText").textContent = `Fetching live NOAA & NWS for ${spot.name}…`;
   if (!forceLive && forecastCache[key]) {
+    if (seq !== spotSeq) return;
     F = forecastCache[key];
     renderForecast(); renderPrep(); renderBrief(); renderSources();
     return;
   }
   try {
-    F = await liveForecast(activeSpot);
-    forecastCache[key] = F;
-  } catch {
-    if (!F || !forceLive) F = await getJSON("data/forecast.json");
+    const res = await liveForecast(spot);
+    forecastCache[key] = res;
+    if (seq !== spotSeq) return;
+    F = res;
+  } catch (e) {
+    if (seq !== spotSeq) return;
+    console.warn("Live forecast error:", e);
+    if (spot.id === "sf") {
+      try {
+        const snap = await getJSON("data/forecast.json");
+        if (seq !== spotSeq) return;
+        snap.stationId = "9414290";
+        snap.stationName = STATIONS["9414290"].name;
+        snap.thresholds = STATIONS["9414290"].th;
+        snap.navdToMllw = STATIONS["9414290"].navdToMllw;
+        F = snap;
+      } catch { if (seq === spotSeq) F = null; }
+    } else {
+      F = null;
+    }
   }
+  if (seq !== spotSeq) return;
   renderForecast(); renderPrep(); renderBrief(); renderSources();
 }
 
 const dayName = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const hhmm = (t) => { const [h, m] = t.slice(11, 16).split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 function windows(minFt) {
+  if (!F?.hilo) return [];
   const a = F.anomaly.mean_30d_ft, now = pacific(new Date());
   return F.hilo.filter((x) => (x.type === "H" || x.type === "HH") && x.t >= now && x.ft + a >= minFt).map((x) => ({ t: x.t, ft: x.ft, w: +(x.ft + a).toFixed(2) }));
 }
 
 function renderForecast() {
+  const spotLabel = activeSpot.name;
+  const stMeta = stationMeta(activeSpot.station);
+  const th = F?.thresholds || stMeta.th;
+  const minorVal = primaryMinorThreshold(th);
+  const minorName = th.nws_minor !== undefined ? `NWS minor (${th.nws_minor} ft)` : `NOS minor (${th.nos_minor ?? minorVal} ft)`;
+
+  if (!F) {
+    $("freshText").textContent = `${spotLabel} · Live NOAA tide/rain fetch unavailable right now`;
+    $("freshShort").textContent = "Check Live";
+    $("sNow").textContent = "n/a";
+    $("sNowNote").textContent = `ft · ${stMeta.name} unavailable`;
+    $("sAnom").textContent = "n/a";
+    $("sMax").textContent = "n/a";
+    $("sRain").textContent = "n/a";
+    $("chart").innerHTML = `<text x="500" y="185" text-anchor="middle" fill="#8ea5be" font-size="14">Live NOAA tide &amp; NWS rainfall data unavailable — click Refresh or check weather.gov directly.</text>`;
+    renderVerdictFromSignals(null, th, minorName);
+    return;
+  }
+
   const a = F.anomaly, week = F.days.slice(0, 7);
   const gen = new Date(F.generated_at);
-  $("freshText").textContent = `${F.spotName || activeSpot.name} · ` + (F.live ? "Live NOAA · " : "Snapshot · ") + gen.toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" }) + " PT";
+  $("freshText").textContent = `${F.spotName || spotLabel} · ` + (F.live ? "Live NOAA · " : "Snapshot · ") + gen.toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" }) + " PT";
   $("freshShort").textContent = F.live ? "Live NOAA" : "Snapshot";
   $("sNow").textContent = fmtFt(a.latest.residual_ft, true);
-  $("sNowNote").textContent = `ft · ${F.stationName || "NOAA CO-OPS"}`;
+  $("sNowNote").textContent = `ft residual${Number.isFinite(a.latest.observed_ft) ? ` (${a.latest.observed_ft.toFixed(2)} ft obs)` : ""} · ${F.stationName || stMeta.name}`;
   $("sAnom").textContent = fmtFt(a.mean_30d_ft, true);
+  $("sAnomNote").textContent = `ft · 30d mean above prediction (${F.stationId || activeSpot.station})`;
   const top = F.days.reduce((m, d) => (d.high.with_anomaly_ft > m.high.with_anomaly_ft ? d : m), F.days[0]);
-  $("sMax").textContent = top.high.with_anomaly_ft.toFixed(2);
-  $("sMaxNote").textContent = `ft MLLW · ${F.stationName || "NOAA"}`;
+  $("sMax").textContent = top ? top.high.with_anomaly_ft.toFixed(2) : "—";
+  $("sMaxNote").textContent = `ft MLLW · ${F.stationName || stMeta.name}`;
   const rainDays = week.filter((d) => d.rain_in !== null);
   const rain7 = rainDays.reduce((s, d) => s + d.rain_in, 0);
   $("sRain").textContent = rainDays.length ? rain7.toFixed(2) : "n/a";
-  $("sRainNote").textContent = `inches · NWS ${F.spotName || activeSpot.name}`;
+  $("sRainNote").textContent = `inches · NWS ${F.spotName || spotLabel}`;
+  $("chartStationBadge").textContent = `● NOAA ${F.stationId || activeSpot.station} (MLLW)`;
+  $("chartSub").textContent = `${F.stationName || stMeta.name} · NAVD88→MLLW offset ${stMeta.navdToMllw >= 0 ? "+" : ""}${stMeta.navdToMllw.toFixed(2)} ft`;
 
-  const worst = (k) => week.filter((d) => d.over.includes(k));
+  renderVerdictFromSignals({ a, week, rainDays, rain7 }, th, minorName);
+  drawChart();
+}
+
+function renderVerdictFromSignals(sig, th, minorName) {
+  const spotLabel = activeSpot.name;
+  const ffw = activeAlerts.filter((x) => /Flash Flood Warning|Flood Warning/i.test(x.event));
+  const watchAdv = activeAlerts.filter((x) => /Flood Watch|Flood Advisory|High Surf|Coastal Flood/i.test(x.event));
+
+  const worst = (k) => (sig ? sig.week.filter((d) => d.over.includes(k)) : []);
   const nosMinor = worst("nos_minor"), nwsMinor = worst("nws_minor"), mod = worst("nos_moderate");
-  const spotLabel = F.spotName || activeSpot.name;
-  let cls = "calm", badge = "CLEAR", title = `${spotLabel}: No tide flood threshold reached this week`;
-  if (mod.length) { cls = "act"; badge = "PREPARE"; title = `${spotLabel}: Moderate coastal flooding possible this week`; }
-  else if (nosMinor.length) { cls = "act"; badge = "PREPARE"; title = `${spotLabel}: Prepare the waterfront this week`; }
-  else if (nwsMinor.length) { cls = "watch"; badge = "WATCH"; title = `${spotLabel}: Watch low-lying waterfront areas this week`; }
+  const surgeNow = sig?.a?.latest?.residual_ft ?? 0;
+  const rain7 = sig?.rain7 ?? 0;
+
+  let cls = "calm", badge = "CLEAR", title = `${spotLabel}: No active flood warnings or threshold tides`;
+  if (ffw.length) {
+    cls = "act"; badge = "NWS WARNING ACTIVE";
+    title = `${spotLabel}: ${ffw[0].event} active — check official NWS alerts & Genasys Protect`;
+  } else if (mod.length || nosMinor.length || surgeNow >= 1.5 || rain7 >= 2.5) {
+    cls = "act"; badge = "ELEVATED RISK";
+    title = `${spotLabel}: Elevated storm surge, rainfall, or high-tide flood screening`;
+  } else if (watchAdv.length || nwsMinor.length || surgeNow >= 0.8 || rain7 >= 1.0) {
+    cls = "watch"; badge = "WATCH";
+    title = `${spotLabel}: Active flood/coastal advisories or elevated runoff/tide conditions`;
+  }
 
   const items = [];
-  if (F.river) items.push(`Live river gauge (${F.river.name}): ${F.river.ft.toFixed(2)} ft (${F.river.category.replace(/_/g, " ")}).`);
-  if (nwsMinor.length) items.push(`High tides at ${F.stationName || "NOAA"} reach NWS minor (7.04 ft) on ${nwsMinor.length} of the next 7 days with the ${fmtFt(a.mean_30d_ft, true)} ft anomaly: ${nwsMinor.map((d) => `${dayName(d.date)} ${hhmm(d.high.t)} (${d.high.with_anomaly_ft.toFixed(2)} ft)`).join(", ")}.`);
-  else items.push(`Peak high tide at ${F.stationName || "NOAA"} this week with the anomaly is ${Math.max(...week.map((d) => d.high.with_anomaly_ft)).toFixed(2)} ft (below NWS minor 7.04 ft).`);
-  if (rainDays.length) items.push(`NWS forecasts ${rain7.toFixed(2)} in of rain over the next ${rainDays.length} days for ${spotLabel}.`);
+  if (ffw.length) {
+    items.push(`● Official NWS: ${ffw.length} active ${ffw[0].event}${ffw.length > 1 ? "s" : ""} in this area (${ffw[0].headline}).`);
+  } else if (watchAdv.length) {
+    items.push(`● Official NWS: ${watchAdv.map((x) => x.event).slice(0, 3).join(", ")} active.`);
+  }
+  if (sig) {
+    if (surgeNow >= 0.75) {
+      items.push(`● Live storm surge residual at ${F.stationName}: ${fmtFt(surgeNow, true)} ft above astronomical prediction${Number.isFinite(sig.a.latest.observed_ft) ? ` (${sig.a.latest.observed_ft.toFixed(2)} ft MLLW observed)` : ""}.`);
+    }
+    if (F.river) items.push(`● Live river gauge (${F.river.name}): ${F.river.ft.toFixed(2)} ft (${F.river.category.replace(/_/g, " ")}).`);
+    if (nwsMinor.length || nosMinor.length) {
+      const hit = nwsMinor.length ? nwsMinor : nosMinor;
+      items.push(`○ Derived 7-day tide: ${F.stationName} reaches ${minorName} on ${hit.length} day(s) with the ${fmtFt(sig.a.mean_30d_ft, true)} ft 30d anomaly: ${hit.map((d) => `${dayName(d.date)} ${hhmm(d.high.t)} (${d.high.with_anomaly_ft.toFixed(2)} ft)`).join(", ")}.`);
+    } else if (sig.week.length) {
+      items.push(`○ Derived 7-day peak tide at ${F.stationName} with 30d anomaly: ${Math.max(...sig.week.map((d) => d.high.with_anomaly_ft)).toFixed(2)} ft MLLW (below ${minorName}).`);
+    }
+    if (sig.rainDays.length) {
+      items.push(`● Official NWS rain forecast: ${sig.rain7.toFixed(2)} in over the next ${sig.rainDays.length} days for ${spotLabel}${isLA() ? " (watch burn-scar intensity >=0.50–0.90 in/hr)" : ""}.`);
+    }
+  }
+  if (isLA() && liveGauges.length) {
+    const sep = liveGauges.find((g) => g.id === "11092450");
+    if (sep) {
+      items.push(`● Live USGS LA River at Sepulveda Dam (11092450): ${sep.ft !== null ? sep.ft.toFixed(2) + " ft" : ""}${sep.cfs !== null ? ` / ${fmtNum(sep.cfs)} cfs` : ""}.`);
+    }
+  }
 
   $("verdict").className = `verdict-banner ${cls}`;
   $("verdictBadge").className = `badge ${cls}`;
   $("verdictBadge").textContent = badge;
   $("verdictTitle").textContent = title;
   $("verdictList").innerHTML = items.map((s) => `<li>${esc(s)}</li>`).join("");
-  drawChart();
 }
 
 function drawChart() {
-  const W = 1000, H = 370, L = 46, R = 108, T = 18, TB = 240, RB0 = 274, RB1 = 342;
+  if (!F?.days?.length) return;
+  const W = 1000, H = 370, L = 46, R = 116, T = 18, TB = 240, RB0 = 274, RB1 = 342;
   const n = F.days.length, x = (i) => L + (i + 0.5) * (W - L - R) / n;
-  const lo = 4.5, hi = 10.5, y = (v) => T + (hi - v) / (hi - lo) * (TB - T);
+  const th = F.thresholds || activeTH();
+  const vals = [...F.days.map((d) => d.high.predicted_ft), ...F.days.map((d) => d.high.with_anomaly_ft), ...Object.values(th)];
+  const lo = Math.floor(Math.min(4.0, ...vals) - 0.5);
+  const hi = Math.ceil(Math.max(9.5, ...vals) + 0.5);
+  const y = (v) => T + (hi - v) / (hi - lo) * (TB - T);
   const maxRain = Math.max(1, ...F.days.map((d) => d.rain_in || 0));
   const ry = (v) => RB1 - v / maxRain * (RB1 - RB0);
   let s = "";
-  for (let v = 5; v <= 10; v++) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(148,184,224,0.12)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#8ea5be">${v}</text>`;
-  for (const [k, c] of [["nws_minor", "#fbbf24"], ["nos_minor", "#f97316"], ["nos_moderate", "#f87171"]]) {
-    s += `<line x1="${L}" x2="${W - R}" y1="${y(TH[k])}" y2="${y(TH[k])}" stroke="${c}" stroke-opacity=".7" stroke-dasharray="4 4"/><text x="${W - R + 6}" y="${y(TH[k]) + 4}" font-size="10" fill="${c}">${TH_LABEL[k]} ${TH[k]}</text>`;
+  for (let v = Math.ceil(lo); v <= Math.floor(hi); v++) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(148,184,224,0.12)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#8ea5be">${v}</text>`;
+  }
+  const lineSpecs = [["nws_minor", "#fbbf24"], ["nos_minor", "#f97316"], ["nos_moderate", "#f87171"]];
+  let lastLabelY = -999;
+  for (const [k, c] of lineSpecs) {
+    if (th[k] === undefined) continue;
+    const yy = y(th[k]);
+    const labelY = Math.abs(yy - lastLabelY) < 12 ? lastLabelY - 12 : yy + 4;
+    lastLabelY = labelY;
+    s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-opacity=".75" stroke-dasharray="4 4"/><text x="${W - R + 6}" y="${labelY}" font-size="10" fill="${c}">${TH_LABEL[k]} ${th[k]}</text>`;
   }
   F.days.forEach((d, i) => {
     const xi = x(i), p = d.high.predicted_ft, w = d.high.with_anomaly_ft;
@@ -899,7 +1317,114 @@ function drawChart() {
   $("chart").innerHTML = s;
 }
 
-// ---------- Live Cameras (USGS HIVIS + Caltrans D1-D12 + Client-side Face Blur) ----------
+// ---------- Los Angeles Dashboard Intelligence Panel ----------
+function renderLAIntelPanel() {
+  const sec = $("laIntelSection");
+  if (!LA || !isLA()) {
+    sec.style.display = "none";
+    return;
+  }
+  sec.style.display = "";
+  const sum = LA.summary;
+  $("laSummaryBar").innerHTML = `
+    <div class="la-stat"><div class="la-stat-v">${esc(sum.debris_basins)}</div><div class="la-stat-k">LACFCD debris basins</div></div>
+    <div class="la-stat"><div class="la-stat-v">${esc(sum.major_flood_dams)}</div><div class="la-stat-k">Major flood-control dams</div></div>
+    <div class="la-stat"><div class="la-stat-v">${esc(sum.open_channels_mi)} mi</div><div class="la-stat-k">Open flood channels</div></div>
+    <div class="la-stat"><div class="la-stat-v">~0.50–0.90 in/hr</div><div class="la-stat-k">USGS/NWS debris-flow trigger</div></div>
+  `;
+
+  const body = $("laPanelBody");
+  if (activeLaTab === "scars") {
+    body.innerHTML = `
+      <p class="card-sub" style="margin-bottom:12px"><strong>Debris-flow trigger guidance (● USGS / NWS LOX / LACDPW):</strong> ${esc(sum.debris_flow_triggers.fresh_scar_note)} ${esc(sum.debris_flow_triggers.maturing_scar_note)}</p>
+      <div class="la-grid">${LA.burn_scars.map((b) => `
+        <article class="la-card scar-card">
+          <h3><span>${esc(b.name)}</span><span class="la-pill danger">${esc(b.fire_date)} · ${fmtNum(b.acres)} ac</span></h3>
+          <div class="la-meta-row"><span class="la-pill warn">Trigger: ${esc(b.trigger_in_hr)}</span></div>
+          <p><strong>Communities:</strong> ${esc(b.communities)}</p>
+          <p><strong>Funnels:</strong> ${esc(b.funnels.join(", "))}</p>
+          <p><strong>Debris basins / defense:</strong> ${esc(b.debris_basins.join("; "))}. ${esc(b.mitigation)}</p>
+          <div class="la-actions">
+            <button type="button" class="btn-sm primary" onclick="window.__flyTo(${b.lat},${b.lon},12)">Show on Map</button>
+            <button type="button" class="btn-sm" onclick="window.__inspectCoords(${b.lat},${b.lon},'${esc(b.name).replace(/'/g, "")}')">Vertical Slice</button>
+            <a class="btn-sm" href="${esc(b.usgs_url)}" target="_blank" rel="noopener">USGS Hazard →</a>
+          </div>
+        </article>`).join("")}</div>`;
+  } else if (activeLaTab === "watersheds") {
+    body.innerHTML = `<div class="la-grid">${LA.watersheds.map((w) => `
+      <article class="la-card dam-card ${w.urgency ? "dsac1" : ""}">
+        <h3><span>${esc(w.name)}</span>${w.urgency ? `<span class="la-pill danger">${esc(w.urgency)}</span>` : `<span class="la-pill">${esc(w.operator)}</span>`}</h3>
+        <div class="la-meta-row">
+          ${w.length_mi ? `<span class="la-pill">${w.length_mi} mi</span>` : ""}
+          ${w.capacity_acft ? `<span class="la-pill">${fmtNum(w.capacity_acft)} ac-ft</span>` : ""}
+          ${w.watershed_sqmi ? `<span class="la-pill">${w.watershed_sqmi} sq mi basin</span>` : ""}
+          ${w.gauges?.length ? `<span class="la-pill">Gauges: ${esc(w.gauges.join(", "))}</span>` : ""}
+        </div>
+        <p><strong>Mechanics:</strong> ${esc(w.mechanics)}</p>
+        <p><strong>Key vulnerabilities:</strong> ${esc(w.vulnerabilities)}</p>
+        <div class="la-actions">
+          <button type="button" class="btn-sm primary" onclick="window.__flyTo(${w.lat},${w.lon},12)">Show on Map</button>
+          <button type="button" class="btn-sm" onclick="window.__inspectCoords(${w.lat},${w.lon},'${esc(w.name).replace(/'/g, "")}')">Vertical Slice</button>
+        </div>
+      </article>`).join("")}</div>`;
+  } else if (activeLaTab === "hotspots") {
+    body.innerHTML = `<div class="la-grid">${LA.hotspots.map((h) => `
+      <article class="la-card hot-card">
+        <h3><span>#${h.rank} ${esc(h.name)}</span><span class="la-pill warn">${esc(h.vertical_class)}</span></h3>
+        <div class="la-meta-row"><span class="la-pill">${esc(h.area)}</span></div>
+        <p><strong>Trigger:</strong> ${esc(h.trigger)}</p>
+        <p><strong>Typical impact:</strong> ${esc(h.impact)}</p>
+        <div class="la-actions">
+          <button type="button" class="btn-sm primary" onclick="window.__flyTo(${h.lat},${h.lon},14)">Show on Map</button>
+          <button type="button" class="btn-sm" onclick="window.__inspectCoords(${h.lat},${h.lon},'${esc(h.name).replace(/'/g, "")}')">Vertical Slice</button>
+        </div>
+      </article>`).join("")}</div>`;
+  } else if (activeLaTab === "gauges") {
+    const liveMap = new Map(liveGauges.map((g) => [g.id, g]));
+    body.innerHTML = `
+      <p class="card-sub" style="margin-bottom:10px"><strong>● Live USGS NWIS Stream Gauges</strong> update directly from <code>waterservices.usgs.gov</code> (stage ft &amp; flow cfs). County-operated LACDPW gauges are listed separately below with links to <code>pw.lacounty.gov</code> (no fabricated readings).</p>
+      <div class="la-grid" style="margin-bottom:14px">${LA.gauges.usgs_live.map((g) => {
+        const live = liveMap.get(g.id);
+        return `<article class="la-card dam-card">
+          <h3><span>${esc(g.name)}</span><span class="la-pill live">USGS ${esc(g.id)}</span></h3>
+          <div class="la-meta-row">
+            ${live ? `<span class="la-pill live"><strong>${live.ft !== null ? live.ft.toFixed(2) + " ft" : "—"}</strong>${live.cfs !== null ? ` · <strong>${fmtNum(live.cfs)} cfs</strong>` : ""}</span>` : `<span class="la-pill">Loading / outside live bbox</span>`}
+            <span class="la-pill">${esc(g.watershed)}</span>
+          </div>
+          <p>${esc(g.role)}</p>
+          <div class="la-actions">
+            <button type="button" class="btn-sm primary" onclick="window.__flyTo(${g.lat},${g.lon},13)">Map</button>
+            <a class="btn-sm" href="https://waterdata.usgs.gov/monitoring-location/${esc(g.id)}/" target="_blank" rel="noopener">USGS Page →</a>
+          </div>
+        </article>`;
+      }).join("")}</div>
+      <h3 style="margin:0 0 8px;font-size:.9rem;color:var(--muted)">County-Operated LACDPW / LACFCD Reference Gauges (View at pw.lacounty.gov)</h3>
+      <div class="la-grid">${LA.gauges.lacdpw_reference.map((g) => `
+        <article class="la-card">
+          <h3><span>${esc(g.name)}</span><span class="la-pill">${esc(g.id)}</span></h3>
+          <p>${esc(g.watershed)} · ${esc(g.note)}</p>
+          <div class="la-actions">
+            <button type="button" class="btn-sm" onclick="window.__flyTo(${g.lat},${g.lon},13)">Map</button>
+            <a class="btn-sm" href="https://pw.lacounty.gov/" target="_blank" rel="noopener">LACDPW Portal →</a>
+          </div>
+        </article>`).join("")}</div>`;
+  } else if (activeLaTab === "resources") {
+    body.innerHTML = `<div class="la-grid">${LA.resources.map((r) => `
+      <article class="la-card">
+        <h3><span>${esc(r.name)}</span><span class="la-pill">${esc(r.category)}</span></h3>
+        <p>${esc(r.detail)}</p>
+        <div class="la-actions"><a class="btn-sm primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open official site →</a></div>
+      </article>`).join("")}</div>`;
+  }
+}
+
+document.querySelectorAll("#laSubTabs .chip").forEach((b) => b.addEventListener("click", () => {
+  activeLaTab = b.dataset.latab;
+  document.querySelectorAll("#laSubTabs .chip").forEach((x) => x.classList.toggle("active", x === b));
+  renderLAIntelPanel();
+}));
+
+// ---------- Live Cameras (USGS HIVIS + Caltrans D1-D12 + AlertCA + Client-side Face Blur) ----------
 function haversineMi(lat1, lon1, lat2, lon2) {
   const R = 3958.8, r = (x) => x * Math.PI / 180;
   const dLat = r(lat2 - lat1), dLon = r(lon2 - lon1);
@@ -1009,7 +1534,6 @@ function renderCameras() {
   $("miniCamSub").textContent = `Nearest live feeds to ${activeSpot.name}`;
   $("camStatus").textContent = `Showing ${Math.min(18, filtered.length)} of ${filtered.length.toLocaleString()} matching cameras near ${activeSpot.name}`;
 
-  // Dashboard 4-camera preview
   $("miniCamGrid").innerHTML = filtered.slice(0, 4).map((c, idx) => `
     <div class="mini-cam" data-open="${idx}">
       <div class="mini-cam-img">
@@ -1021,10 +1545,9 @@ function renderCameras() {
         <div class="mini-cam-name">${esc(c.name)}</div>
         <div class="mini-cam-meta">${esc(c.route || c.county)}</div>
       </div>
-    </div>`).join("");
+    </div>`).join("") || `<p class="card-sub">No live camera feeds returned yet.</p>`;
   attachImgHandlers($("miniCamGrid"));
 
-  // Full camera wall
   $("camGrid").innerHTML = filtered.slice(0, 18).map((c, idx) => `
     <article class="cam-card">
       <div class="cam-media" data-open="${idx}">
@@ -1080,18 +1603,73 @@ $("modalMapBtn").addEventListener("click", () => {
 
 // ---------- Map ----------
 function initMap() {
-  map = L.map("map", { preferCanvas: true }).setView([37.7636, -122.4148], 12);
+  map = L.map("map", { preferCanvas: true }).setView([activeSpot.lat, activeSpot.lon], activeSpot.zoom);
   baseTileLayer = L.tileLayer(BASEMAPS[0].url, {
     maxZoom: 20,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
   }).addTo(map);
-  const D = CITY.drain_fields.reduce((o, k, i) => ((o[k] = i), o), {});
-  layers.drain = L.layerGroup(CITY.drains_top500.map((d) => L.circleMarker([d[D.lat], d[D.lon]], {
-    radius: 4, color: "#38a1ff", weight: 1.5, fillColor: "#ffffff", fillOpacity: 0.7
-  }).bindPopup(`<b>Drain ${esc(d[D.asset_id])}</b> (rank #${d[D.rank]})<br>${esc(d[D.neighborhood])}<br>Bowl ${d[D.sump_m].toFixed(2)} m · ${d[D.flood311_75m]} past 311 reports`))).addTo(map);
-  layers.hot = L.layerGroup(CITY.hotspots.map((h) => L.circleMarker([h.lat, h.lon], {
-    radius: 6 + Math.sqrt(h.area_m2) / 45, color: "#fbbf24", weight: 2.5, fillColor: "#fbbf24", fillOpacity: 0.18
-  }).bindPopup(`<b>Low spot #${h.rank}${h.name ? ": " + esc(h.name) : ""}</b><br>${esc(h.neighborhood)}<br>Depth ${h.max_depth_m.toFixed(2)} m · ${h.flood311_150m} past 311 reports`))).addTo(map);
+
+  // SF static layers
+  if (CITY) {
+    const D = CITY.drain_fields.reduce((o, k, i) => ((o[k] = i), o), {});
+    layers.drain = L.layerGroup(CITY.drains_top500.map((d) => L.circleMarker([d[D.lat], d[D.lon]], {
+      radius: 4, color: "#38a1ff", weight: 1.5, fillColor: "#ffffff", fillOpacity: 0.7
+    }).bindPopup(`<b>Drain ${esc(d[D.asset_id])}</b> (rank #${d[D.rank]})<br>${esc(d[D.neighborhood])}<br>Bowl ${d[D.sump_m].toFixed(2)} m · ${d[D.flood311_75m]} past 311 reports`))).addTo(map);
+    layers.hot = L.layerGroup(CITY.hotspots.map((h) => L.circleMarker([h.lat, h.lon], {
+      radius: 6 + Math.sqrt(h.area_m2) / 45, color: "#fbbf24", weight: 2.5, fillColor: "#fbbf24", fillOpacity: 0.18
+    }).bindPopup(`<b>SF Low spot #${h.rank}${h.name ? ": " + esc(h.name) : ""}</b><br>${esc(h.neighborhood)}<br>Depth ${h.max_depth_m.toFixed(2)} m · ${h.flood311_150m} past 311 reports`))).addTo(map);
+  }
+
+  // LA curated hydrologic, burn-scar, and chronic hotspot layers
+  if (LA) {
+    const burnItems = [];
+    for (const b of LA.burn_scars) {
+      const popup = `<div style="width:250px">
+        <div style="font-size:.68rem;color:#fb7185;font-family:monospace;font-weight:700">○ BURN-SCAR DEBRIS-FLOW SCREENING ZONE</div>
+        <div style="font-weight:700;font-size:.92rem;margin:2px 0">${esc(b.name)} (${esc(b.fire_date)})</div>
+        <div style="font-size:.76rem;color:#cbd5e1;margin-bottom:4px">${fmtNum(b.acres)} acres · Trigger: <strong>${esc(b.trigger_in_hr)}</strong></div>
+        <div style="font-size:.74rem;color:#8ea5be;margin-bottom:6px"><strong>Funnels:</strong> ${esc(b.funnels.slice(0, 5).join(", "))}</div>
+        <div style="font-size:.7rem;color:#94a3b8;margin-bottom:6px">Approximate circle for screening only — check USGS &amp; Genasys Protect for official perimeters.</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn-sm primary" onclick="window.__inspectCoords(${b.lat},${b.lon},'${esc(b.name).replace(/'/g, "")}')">Vertical Slice</button>
+          <a class="btn-sm" href="${esc(b.usgs_url)}" target="_blank" rel="noopener">USGS →</a>
+        </div>
+      </div>`;
+      burnItems.push(L.circle([b.lat, b.lon], {
+        radius: b.radius_m || 2200, color: "#fb7185", weight: 2, dashArray: "6 5", fillColor: "#fb7185", fillOpacity: 0.14
+      }).bindPopup(popup));
+      burnItems.push(L.circleMarker([b.lat, b.lon], {
+        radius: 6, color: "#070d14", weight: 2, fillColor: "#fb7185", fillOpacity: 0.95
+      }).bindPopup(popup));
+    }
+    layers.burn = L.layerGroup(burnItems).addTo(map);
+
+    layers.watershed = L.layerGroup(LA.watersheds.map((w) => L.circleMarker([w.lat, w.lon], {
+      radius: w.urgency ? 9 : 7.5,
+      color: w.urgency ? "#f87171" : "#070d14",
+      weight: w.urgency ? 3 : 2,
+      fillColor: w.urgency ? "#ef4444" : "#38bdf8",
+      fillOpacity: 0.9
+    }).bindPopup(`<div style="width:255px">
+      <div style="font-size:.68rem;color:${w.urgency ? "#fca5a5" : "#38bdf8"};font-family:monospace;font-weight:700">● LA FLOOD INFRASTRUCTURE${w.urgency ? " · " + esc(w.urgency) : ""}</div>
+      <div style="font-weight:700;font-size:.92rem;margin:2px 0">${esc(w.name)}</div>
+      <div style="font-size:.74rem;color:#cbd5e1;margin-bottom:5px">${esc(w.mechanics)}</div>
+      <div style="font-size:.73rem;color:#fca5a5;margin-bottom:7px"><strong>Risk:</strong> ${esc(w.vulnerabilities)}</div>
+      <button type="button" class="btn-sm primary" onclick="window.__inspectCoords(${w.lat},${w.lon},'${esc(w.name).replace(/'/g, "")}')">Open Vertical Slice →</button>
+    </div>`))).addTo(map);
+
+    layers.lahot = L.layerGroup(LA.hotspots.map((h) => L.circleMarker([h.lat, h.lon], {
+      radius: 7, color: "#070d14", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.92
+    }).bindPopup(`<div style="width:245px">
+      <div style="font-size:.68rem;color:#fbbf24;font-family:monospace;font-weight:700">○ CHRONIC LA FLOOD HOTSPOT #${h.rank}</div>
+      <div style="font-weight:700;font-size:.9rem;margin:2px 0">${esc(h.name)}</div>
+      <div style="font-size:.73rem;color:#8ea5be;margin-bottom:4px">${esc(h.area)} · ${esc(h.vertical_class)}</div>
+      <div style="font-size:.74rem;color:#cbd5e1;margin-bottom:4px"><strong>Trigger:</strong> ${esc(h.trigger)}</div>
+      <div style="font-size:.74rem;color:#cbd5e1;margin-bottom:7px">${esc(h.impact)}</div>
+      <button type="button" class="btn-sm primary" onclick="window.__inspectCoords(${h.lat},${h.lon},'${esc(h.name).replace(/'/g, "")}')">Open Vertical Slice →</button>
+    </div>`))).addTo(map);
+  }
+
   map.on("click", (e) => {
     const { lat, lng } = e.latlng;
     if (clickMarker) map.removeLayer(clickMarker);
@@ -1134,64 +1712,158 @@ function updateCameraMapLayer(cams) {
   if ($("mapHudSpot")) $("mapHudSpot").textContent = activeSpot.name;
 }
 
-function renderCity() {
-  $("hotTable").tBodies[0].innerHTML = CITY.hotspots.map((h) => `<tr data-lat="${h.lat}" data-lon="${h.lon}"><td class="r">${h.rank}</td><td>${esc(h.name || h.neighborhood)}</td><td class="r">${h.max_depth_m.toFixed(2)}</td><td class="r">${h.flood311_150m}</td></tr>`).join("");
-  $("zoneTable").tBodies[0].innerHTML = CITY.zones.map(([n, c]) => `<tr data-hood="${esc(n)}"><td>${esc(n)}</td><td class="r">${c}</td></tr>`).join("");
+function renderDrawerTables() {
+  if (isLA() && LA) {
+    $("sideHotBtn").textContent = "LA Hotspots";
+    $("sideZoneBtn").textContent = "Scars & Dams";
+    $("sfCsvLink").style.display = "none";
+    $("hotTableHead").innerHTML = `<th class="r">#</th><th>LA Corridor</th><th>Class</th>`;
+    $("hotTable").tBodies[0].innerHTML = LA.hotspots.map((h) => `
+      <tr data-lat="${h.lat}" data-lon="${h.lon}" data-name="${esc(h.name)}" data-zoom="14">
+        <td class="r">${h.rank}</td>
+        <td><strong>${esc(h.name)}</strong><div style="font-size:.68rem;color:#8ea5be">${esc(h.area)}</div></td>
+        <td style="font-size:.7rem;color:#fbbf24">${esc(h.vertical_class)}</td>
+      </tr>`).join("");
+    $("zoneTableHead").innerHTML = `<th>Burn Scar / Dam</th><th class="r">Detail</th>`;
+    const scarRows = LA.burn_scars.map((b) => `<tr data-lat="${b.lat}" data-lon="${b.lon}" data-name="${esc(b.name)}" data-zoom="12"><td><span style="color:#fb7185">●</span> ${esc(b.name)}</td><td class="r mono">${fmtNum(b.acres)} ac</td></tr>`);
+    const damRows = LA.watersheds.map((w) => `<tr data-lat="${w.lat}" data-lon="${w.lon}" data-name="${esc(w.name)}" data-zoom="12"><td><span style="color:#38bdf8">●</span> ${esc(w.name)}</td><td class="r mono">${w.urgency ? "DSAC-1" : w.capacity_acft ? fmtNum(w.capacity_acft) + " af" : (w.length_mi ? w.length_mi + " mi" : w.type)}</td></tr>`);
+    $("zoneTable").tBodies[0].innerHTML = [...scarRows, ...damRows].join("");
+  } else if (CITY) {
+    $("sideHotBtn").textContent = "Low Spots";
+    $("sideZoneBtn").textContent = "Zones";
+    $("sfCsvLink").style.display = "";
+    $("hotTableHead").innerHTML = `<th class="r">#</th><th>Location</th><th class="r">Depth</th><th class="r">311</th>`;
+    $("hotTable").tBodies[0].innerHTML = CITY.hotspots.map((h) => `<tr data-lat="${h.lat}" data-lon="${h.lon}" data-sf="1"><td class="r">${h.rank}</td><td>${esc(h.name || h.neighborhood)}</td><td class="r">${h.max_depth_m.toFixed(2)}</td><td class="r">${h.flood311_150m}</td></tr>`).join("");
+    $("zoneTableHead").innerHTML = `<th>Neighborhood</th><th class="r">Drains</th>`;
+    $("zoneTable").tBodies[0].innerHTML = CITY.zones.map(([n, c]) => `<tr data-hood="${esc(n)}"><td>${esc(n)}</td><td class="r">${c}</td></tr>`).join("");
+  }
+}
+
+function wireDrawerClicks() {
   $("hotTable").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-lat]");
     if (!tr) return;
-    if (map) map.flyTo([+tr.dataset.lat, +tr.dataset.lon], 16);
-    const h = CITY.hotspots.find((x) => String(x.lat) === tr.dataset.lat && String(x.lon) === tr.dataset.lon);
-    if (h) inspectVerticalSlice({ name: h.name || h.neighborhood, lat: h.lat, lon: h.lon, bowlM: h.max_depth_m, flood311: h.flood311_150m, inZone: h.in_sfpuc_100yr });
+    const z = +(tr.dataset.zoom || 16);
+    if (map) map.flyTo([+tr.dataset.lat, +tr.dataset.lon], z);
+    if (tr.dataset.sf && CITY) {
+      const h = CITY.hotspots.find((x) => String(x.lat) === tr.dataset.lat && String(x.lon) === tr.dataset.lon);
+      if (h) inspectVerticalSlice({ name: h.name || h.neighborhood, lat: h.lat, lon: h.lon, bowlM: h.max_depth_m, flood311: h.flood311_150m, inZone: h.in_sfpuc_100yr });
+    } else {
+      inspectVerticalSlice({ name: tr.dataset.name || "LA Corridor", lat: +tr.dataset.lat, lon: +tr.dataset.lon, bowlM: 0 });
+    }
   });
-  $("camTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-lat]"); if (tr && map) map.flyTo([+tr.dataset.lat, +tr.dataset.lon], 14); });
+  $("camTable").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-lat]");
+    if (tr && map) map.flyTo([+tr.dataset.lat, +tr.dataset.lon], 14);
+  });
   $("zoneTable").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-hood]"); if (!tr || !map) return;
-    const D = CITY.drain_fields.indexOf.bind(CITY.drain_fields);
-    const pts = CITY.drains_top500.filter((d) => d[D("neighborhood")] === tr.dataset.hood).map((d) => [d[D("lat")], d[D("lon")]]);
-    if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    const trHood = e.target.closest("tr[data-hood]");
+    if (trHood && map && CITY) {
+      const D = CITY.drain_fields.indexOf.bind(CITY.drain_fields);
+      const pts = CITY.drains_top500.filter((d) => d[D("neighborhood")] === trHood.dataset.hood).map((d) => [d[D("lat")], d[D("lon")]]);
+      if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+      return;
+    }
+    const trPt = e.target.closest("tr[data-lat]");
+    if (trPt && map) {
+      map.flyTo([+trPt.dataset.lat, +trPt.dataset.lon], +(trPt.dataset.zoom || 12));
+      inspectVerticalSlice({ name: trPt.dataset.name || "LA Feature", lat: +trPt.dataset.lat, lon: +trPt.dataset.lon, bowlM: 0 });
+    }
   });
 }
 
-// ---------- Under/Over-Street Sensor Fusion Intelligence (LiDAR + Live Depth Gauges + Live Cameras) ----------
+// ---------- Under/Over-Street Sensor Fusion Intelligence (LiDAR + Live USGS Gauges + Live Cameras) ----------
 let liveGauges = [];
 let inspectedSlice = null;
 let clickMarker = null;
 
-async function fetchLiveDepthGauges() {
-  try {
-    const url = "https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=-122.65,37.25,-121.20,38.80&parameterCd=00065&siteStatus=active";
-    const d = await getJSON(url);
-    const ts = d?.value?.timeSeries || [];
-    liveGauges = ts.map((s) => {
-      const si = s.sourceInfo || {};
-      const geo = si.geoLocation?.geogLocation || {};
-      const vals = s.values?.[0]?.value || [];
-      const last = vals[vals.length - 1];
-      const ft = last ? parseFloat(last.value) : NaN;
-      if (!Number.isFinite(geo.latitude) || !Number.isFinite(geo.longitude) || !Number.isFinite(ft) || ft < -50) return null;
-      return {
-        id: si.siteCode?.[0]?.value || si.siteName,
-        name: si.siteName || "USGS Depth Gauge",
-        lat: geo.latitude, lon: geo.longitude,
-        ft, dt: last.dateTime || "",
-      };
-    }).filter(Boolean);
-    $("gaugeCountText").textContent = `${liveGauges.length} live USGS depth gauges`;
+function gaugeBBoxForSpot(spot) {
+  if (isLA(spot)) return "-118.95,33.65,-117.65,34.50";
+  if (spot.region === "sf" || spot.region === "norcal") return "-122.65,37.25,-121.20,38.80";
+  const w = (spot.lon - 0.65).toFixed(2), s = (spot.lat - 0.55).toFixed(2);
+  const e = (spot.lon + 0.65).toFixed(2), n = (spot.lat + 0.55).toFixed(2);
+  return `${w},${s},${e},${n}`;
+}
+
+async function fetchLiveDepthGauges(spot = activeSpot, forceLive = false, seq = spotSeq) {
+  const bbox = gaugeBBoxForSpot(spot);
+  if (!forceLive && gaugeCache[bbox]) {
+    if (seq !== spotSeq) return [];
+    liveGauges = gaugeCache[bbox];
+    $("gaugeCountText").textContent = `${liveGauges.length} live USGS gauges (${isLA(spot) ? "LA Metro" : "NorCal"})`;
     updateGaugeMapLayer();
     renderIntelMatrix();
-  } catch (e) {
-    console.warn("USGS NWIS depth gauge fetch failed", e);
-    $("gaugeCountText").textContent = "USGS depth gauges unavailable";
+    if (isLA(spot)) { renderLAIntelPanel(); renderForecast(); }
+    return liveGauges;
   }
+  $("gaugeCountText").textContent = "Loading live USGS gauges…";
+  try {
+    const url = `https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=${bbox}&parameterCd=00065,00060&siteStatus=active`;
+    const d = await getJSON(url);
+    const ts = d?.value?.timeSeries || [];
+    const bySite = new Map();
+    for (const s of ts) {
+      const si = s.sourceInfo || {};
+      const code = si.siteCode?.[0]?.value;
+      const geo = si.geoLocation?.geogLocation || {};
+      const pcode = s.variable?.variableCode?.[0]?.value;
+      const vals = s.values?.[0]?.value || [];
+      const last = vals[vals.length - 1];
+      const num = last ? parseFloat(last.value) : NaN;
+      if (!code || !Number.isFinite(geo.latitude) || !Number.isFinite(geo.longitude) || !Number.isFinite(num) || num < -50) continue;
+      let rec = bySite.get(code);
+      if (!rec) {
+        rec = { id: code, name: si.siteName || `USGS ${code}`, lat: geo.latitude, lon: geo.longitude, ft: null, cfs: null, dt: last.dateTime || "" };
+        bySite.set(code, rec);
+      }
+      if (pcode === "00065") rec.ft = num;
+      if (pcode === "00060") rec.cfs = num;
+      if (last.dateTime && last.dateTime > rec.dt) rec.dt = last.dateTime;
+    }
+    const parsed = Array.from(bySite.values()).filter((g) => g.ft !== null || g.cfs !== null);
+    gaugeCache[bbox] = parsed;
+    if (seq !== spotSeq) return [];
+    liveGauges = parsed;
+    $("gaugeCountText").textContent = `${liveGauges.length} live USGS gauges (${isLA(spot) ? "LA Metro" : "NorCal"})`;
+    updateGaugeMapLayer();
+    renderIntelMatrix();
+    if (isLA(spot)) { renderLAIntelPanel(); renderForecast(); }
+  } catch (e) {
+    if (seq !== spotSeq) return [];
+    console.warn("USGS NWIS gauge fetch failed", e);
+    liveGauges = [];
+    $("gaugeCountText").textContent = "USGS live gauges unavailable";
+  }
+  return liveGauges;
+}
+
+function fmtGaugeReading(g) {
+  if (!g) return "—";
+  const parts = [];
+  if (g.ft !== null) parts.push(`${g.ft.toFixed(2)} ft`);
+  if (g.cfs !== null) parts.push(`${fmtNum(g.cfs)} cfs`);
+  return parts.join(" · ") || "—";
 }
 
 function updateGaugeMapLayer() {
-  if (!map || !liveGauges.length) return;
+  if (!map) return;
   if (layers.gauge) map.removeLayer(layers.gauge);
+  if (!liveGauges.length) return;
   layers.gauge = L.layerGroup(liveGauges.map((g) => L.circleMarker([g.lat, g.lon], {
-    radius: 6.5, color: "#070d14", weight: 2, fillColor: "#a855f7", fillOpacity: 0.95
-  }).bindPopup(`<div style="width:220px"><div style="font-size:.7rem;color:#c084fc;font-family:monospace;font-weight:700">USGS LIVE DEPTH GAUGE</div><div style="font-weight:700;font-size:.88rem;margin:3px 0">${esc(g.name)}</div><div style="font-size:1.25rem;font-weight:800;color:#fff">${g.ft.toFixed(2)} ft</div><div style="font-size:.72rem;color:#8ea5be">${g.dt ? new Date(g.dt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "short", timeStyle: "short" }) : ""}</div><button type="button" class="btn-sm primary" style="margin-top:8px" onclick="window.__inspectCoords(${g.lat},${g.lon},'${esc(g.name).replace(/'/g, "")}')">Open Vertical Slice →</button></div>`)));
+    radius: g.cfs !== null && g.cfs >= 1000 ? 8.5 : 6.5,
+    color: "#070d14", weight: 2,
+    fillColor: g.cfs !== null && g.cfs >= 2500 ? "#ec4899" : "#a855f7",
+    fillOpacity: 0.95
+  }).bindPopup(`<div style="width:235px">
+    <div style="font-size:.7rem;color:#c084fc;font-family:monospace;font-weight:700">● USGS LIVE GAUGE (${esc(g.id)})</div>
+    <div style="font-weight:700;font-size:.88rem;margin:3px 0">${esc(g.name)}</div>
+    <div style="font-size:1.15rem;font-weight:800;color:#fff">${esc(fmtGaugeReading(g))}</div>
+    <div style="font-size:.72rem;color:#8ea5be">${g.dt ? new Date(g.dt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "short", timeStyle: "short" }) + " PT" : ""}</div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button type="button" class="btn-sm primary" onclick="window.__inspectCoords(${g.lat},${g.lon},'${esc(g.name).replace(/'/g, "")}')">Vertical Slice</button>
+      <a class="btn-sm" href="https://waterdata.usgs.gov/monitoring-location/${esc(g.id)}/" target="_blank" rel="noopener">USGS →</a>
+    </div>
+  </div>`)));
   const cb = document.querySelector('#layers input[data-l="gauge"]');
   if (!cb || cb.checked) layers.gauge.addTo(map);
 }
@@ -1227,9 +1899,13 @@ function nearestCamera(lat, lon) {
 }
 
 async function inspectVerticalSlice(target) {
+  const mySlice = ++sliceSeq;
+  const stMeta = stationMeta(activeSpot.station);
   const groundFt = await fetchLidarElevationFt(target.lat, target.lon);
-  const peakTideFt = F?.days?.length ? Math.max(...F.days.slice(0, 7).map((d) => d.high.with_anomaly_ft)) : 7.0;
-  const groundMllw = groundFt !== null ? +(groundFt - 0.06).toFixed(1) : null;
+  if (mySlice !== sliceSeq) return;
+  const peakTideFt = F?.days?.length ? Math.max(...F.days.slice(0, 7).map((d) => d.high.with_anomaly_ft)) : 6.5;
+  // Datum sign convention (CLAUDE.md rule 6): ft MLLW = ft NAVD88 + (NAVD88_STND - MLLW_STND)
+  const groundMllw = groundFt !== null ? +(groundFt + stMeta.navdToMllw).toFixed(1) : null;
   const headFt = groundMllw !== null ? +(groundMllw - peakTideFt).toFixed(1) : null;
   const tideLocked = headFt !== null && headFt < 3.0;
   const bowlFt = target.bowlM ? +(target.bowlM * 3.28084).toFixed(1) : 0;
@@ -1237,20 +1913,21 @@ async function inspectVerticalSlice(target) {
   const gauge = nearestGauge(target.lat, target.lon);
   const cam = nearestCamera(target.lat, target.lon);
 
-  inspectedSlice = { ...target, groundFt, groundMllw, peakTideFt, headFt, tideLocked, bowlFt, isDeepPit, gauge, cam };
+  inspectedSlice = { ...target, stationId: stMeta.id, navdToMllw: stMeta.navdToMllw, groundFt, groundMllw, peakTideFt, headFt, tideLocked, bowlFt, isDeepPit, gauge, cam };
 
   $("xsecTitle").textContent = `${target.name} · Vertical Cross-Section`;
-  $("xsecSub").textContent = `${target.lat.toFixed(4)}, ${target.lon.toFixed(4)} · Bare-earth USGS 3DEP LiDAR vs NOAA tide & nearest depth gauge`;
-  $("xsecBadge").className = `badge ${tideLocked || isDeepPit ? "act" : bowlFt > 1.5 ? "watch" : "calm"}`;
-  $("xsecBadge").textContent = tideLocked ? "TIDE-LOCKED UNDER-STREET" : isDeepPit ? "UNDER-STREET PIT / UNDERPASS" : bowlFt > 1.5 ? "OVER-STREET BOWL" : "GRAVITY DRAINING";
+  $("xsecSub").textContent = `${target.lat.toFixed(4)}, ${target.lon.toFixed(4)} · Bare-earth USGS 3DEP LiDAR vs ${stMeta.name} (offset ${stMeta.navdToMllw >= 0 ? "+" : ""}${stMeta.navdToMllw.toFixed(2)} ft) & nearest USGS gauge`;
+  $("xsecBadge").className = `badge ${tideLocked || isDeepPit ? "act" : bowlFt > 1.5 || target.hazardClass ? "watch" : "calm"}`;
+  $("xsecBadge").textContent = tideLocked ? "TIDE-LOCKED UNDER-STREET" : isDeepPit ? "UNDER-STREET PIT / UNDERPASS" : target.hazardClass ? target.hazardClass.toUpperCase() : bowlFt > 1.5 ? "OVER-STREET BOWL" : "GRAVITY DRAINING";
 
   $("ixGround").textContent = groundFt !== null ? `${groundFt.toFixed(1)} ft` : "n/a";
+  $("ixGroundNote").textContent = groundMllw !== null ? `ft NAVD88 (${groundMllw.toFixed(1)} ft MLLW @ ${stMeta.id})` : "ft NAVD88 (bare earth)";
   $("ixHead").textContent = headFt !== null ? `${headFt >= 0 ? "+" : ""}${headFt.toFixed(1)} ft` : "n/a";
-  $("ixHeadNote").textContent = tideLocked ? "Outfall submerged (< 3 ft head)" : `Above ${peakTideFt.toFixed(1)} ft peak tide`;
-  $("ixGauge").textContent = gauge ? `${gauge.ft.toFixed(2)} ft` : "—";
-  $("ixGaugeNote").textContent = gauge ? `${gauge.name.slice(0, 26)} (${gauge.mi.toFixed(1)} mi)` : "No active USGS gauge";
-  $("ixClass").textContent = isDeepPit ? "Under-street pit" : tideLocked ? "Tide-locked outfall" : bowlFt > 0 ? "Over-street bowl" : "Open drainage";
-  $("ixClassNote").textContent = isDeepPit ? `Bowl ${bowlFt.toFixed(1)} ft deep (pump needed)` : bowlFt > 0 ? `Max bowl ${bowlFt.toFixed(1)} ft before spill` : "Click any low spot or map point";
+  $("ixHeadNote").textContent = tideLocked ? "Assumed tide-locked (< 3 ft head)" : `Above ${peakTideFt.toFixed(1)} ft peak tide (${stMeta.id})`;
+  $("ixGauge").textContent = gauge ? fmtGaugeReading(gauge) : "—";
+  $("ixGaugeNote").textContent = gauge ? `${gauge.name.slice(0, 26)} (${gauge.mi.toFixed(1)} mi)` : "No active USGS gauge in bbox";
+  $("ixClass").textContent = target.hazardClass || (isDeepPit ? "Under-street pit" : tideLocked ? "Tide-locked outfall" : bowlFt > 0 ? "Over-street bowl" : "Open drainage");
+  $("ixClassNote").textContent = target.triggerNote ? target.triggerNote.slice(0, 56) : isDeepPit ? `Bowl ${bowlFt.toFixed(1)} ft deep (pump needed)` : bowlFt > 0 ? `Max bowl ${bowlFt.toFixed(1)} ft before spill` : "Click any corridor or map point";
 
   if (cam) {
     $("ixCamBox").innerHTML = `<div style="display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center">
@@ -1263,10 +1940,9 @@ async function inspectVerticalSlice(target) {
     </div>`;
   }
 
-  // Update Map bottom HUD pill too
   if ($("mapHudSpot")) $("mapHudSpot").textContent = target.name;
   if ($("mapHudInfo")) {
-    $("mapHudInfo").textContent = `LiDAR ${groundFt !== null ? groundFt.toFixed(1) + " ft" : "—"} · Tide head ${headFt !== null ? (headFt >= 0 ? "+" : "") + headFt.toFixed(1) + " ft" : "—"}${tideLocked ? " (TIDE-LOCKED)" : ""}${gauge ? ` · Gauge ${gauge.ft.toFixed(2)} ft (${gauge.mi.toFixed(1)} mi)` : ""}`;
+    $("mapHudInfo").textContent = `LiDAR ${groundFt !== null ? groundFt.toFixed(1) + " ft" : "—"} · Tide head ${headFt !== null ? (headFt >= 0 ? "+" : "") + headFt.toFixed(1) + " ft" : "—"}${tideLocked ? " (TIDE-LOCKED)" : ""}${gauge ? ` · USGS ${fmtGaugeReading(gauge)} (${gauge.mi.toFixed(1)} mi)` : ""}`;
   }
 
   drawCrossSection(inspectedSlice);
@@ -1276,67 +1952,94 @@ function drawCrossSection(s) {
   const streetY = 178;
   const pondH = Math.min(76, Math.max(s.bowlFt > 0 ? 18 : 0, s.bowlFt * 12));
   const pipeColor = s.tideLocked ? "#f87171" : "#2dd4bf";
-  const pipeStatus = s.tideLocked ? "TIDE-LOCKED — GRAVITY DRAINAGE BLOCKED" : "GRAVITY DRAINING — CLEAR OUTFALL HEAD";
-  const tideY = s.headFt === null ? 268 : Math.max(streetY - 12, Math.min(295, streetY + 18 + s.headFt * 8));
+  const pipeStatus = s.tideLocked ? "TIDE-LOCKED — GRAVITY DRAINAGE BLOCKED (<3 FT ASSUMED)" : "GRAVITY DRAINING — CLEAR OUTFALL HEAD";
+  const tideY = s.headFt === null ? 268 : Math.max(streetY - 12, Math.min(295, streetY + 18 + s.headFt * 6));
 
   $("xsecSvg").innerHTML = `
     <defs>
       <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0a1626"/><stop offset="100%" stop-color="#102338"/></linearGradient>
       <linearGradient id="soilG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#141e2b"/><stop offset="100%" stop-color="#090f17"/></linearGradient>
     </defs>
-    <!-- Over street sky & ground -->
     <rect x="0" y="0" width="820" height="${streetY}" fill="url(#skyG)"/>
     <rect x="0" y="${streetY}" width="820" height="${330 - streetY}" fill="url(#soilG)"/>
-    <!-- Zone labels -->
-    <text x="18" y="26" fill="#38a1ff" font-size="11" font-weight="700">OVER-STREET (SURFACE &amp; LIDAR BOWL)</text>
+    <text x="18" y="26" fill="#38a1ff" font-size="11" font-weight="700">OVER-STREET (SURFACE &amp; LIDAR TERRAIN)</text>
     <text x="18" y="${streetY + 22}" fill="#8ea5be" font-size="11" font-weight="700">UNDER-STREET (STORM PIPE, OUTFALL &amp; TIDE-LOCK HORIZON)</text>
-    <!-- Building & curb left -->
     <rect x="20" y="64" width="120" height="${streetY - 64}" fill="#1a2c42" stroke="#2d4766"/>
     <rect x="140" y="${streetY - 12}" width="46" height="12" fill="#2b425c"/>
-    <!-- 5'9" human scale silhouette -->
     <circle cx="163" cy="${streetY - 66}" r="7" fill="#cbd5e1"/>
     <line x1="163" y1="${streetY - 59}" x2="163" y2="${streetY - 32}" stroke="#cbd5e1" stroke-width="3"/>
     <line x1="163" y1="${streetY - 32}" x2="156" y2="${streetY - 12}" stroke="#cbd5e1" stroke-width="2.5"/>
     <line x1="163" y1="${streetY - 32}" x2="170" y2="${streetY - 12}" stroke="#cbd5e1" stroke-width="2.5"/>
     <text x="150" y="${streetY - 78}" fill="#94a3b8" font-size="10">5'9"</text>
-    <!-- Over-street ponding water if bowl > 0 -->
     ${pondH > 0 ? `<rect x="186" y="${streetY - pondH}" width="380" height="${pondH}" fill="#38a1ff" fill-opacity="0.34" stroke="#38a1ff" stroke-width="1.5"/>
-    <text x="376" y="${streetY - pondH - 8}" text-anchor="middle" fill="#7fc4ff" font-size="12" font-weight="700">LiDAR Bowl: ${s.bowlFt.toFixed(1)} ft max ponding</text>` : `<text x="376" y="${streetY - 22}" text-anchor="middle" fill="#5fc48a" font-size="12">No deep street bowl flagged here</text>`}
-    <!-- Street surface line -->
+    <text x="376" y="${streetY - pondH - 8}" text-anchor="middle" fill="#7fc4ff" font-size="12" font-weight="700">○ LiDAR Bowl: ${s.bowlFt.toFixed(1)} ft max ponding</text>` : `<text x="376" y="${streetY - 22}" text-anchor="middle" fill="#5fc48a" font-size="12">${s.hazardClass ? "○ " + esc(s.hazardClass) + " (check live rain &amp; alerts)" : "No static SF LiDAR bowl flagged at this point"}</text>`}
     <line x1="0" y1="${streetY}" x2="820" y2="${streetY}" stroke="#cbd5e1" stroke-width="2.5"/>
-    <text x="802" y="${streetY - 8}" text-anchor="end" fill="#f0f5fa" font-size="11" font-weight="700">STREET GRADE · ${s.groundFt !== null ? s.groundFt.toFixed(1) + " ft NAVD88" : "LiDAR"}</text>
-    <!-- Storm drain grate + vertical catch basin + under-street pipe -->
+    <text x="802" y="${streetY - 8}" text-anchor="end" fill="#f0f5fa" font-size="11" font-weight="700">● 3DEP GRADE · ${s.groundFt !== null ? s.groundFt.toFixed(1) + " ft NAVD88" : "n/a"}</text>
     <rect x="358" y="${streetY - 3}" width="36" height="6" fill="#fbbf24"/>
     <rect x="366" y="${streetY + 3}" width="20" height="58" fill="#1e293b" stroke="${pipeColor}" stroke-width="2"/>
     <rect x="386" y="${streetY + 42}" width="240" height="19" fill="#1e293b" stroke="${pipeColor}" stroke-width="2"/>
-    <text x="506" y="${streetY + 78}" text-anchor="middle" fill="${pipeColor}" font-size="11" font-weight="700">${pipeStatus}</text>
-    <!-- Bay / River outfall water level -->
+    <text x="480" y="${streetY + 78}" text-anchor="middle" fill="${pipeColor}" font-size="10.5" font-weight="700">${pipeStatus}</text>
     <rect x="626" y="${tideY}" width="194" height="${330 - tideY}" fill="${s.tideLocked ? "#f87171" : "#2dd4bf"}" fill-opacity="0.28"/>
     <line x1="626" y1="${tideY}" x2="820" y2="${tideY}" stroke="${s.tideLocked ? "#f87171" : "#2dd4bf"}" stroke-width="2" stroke-dasharray="5 4"/>
-    <text x="723" y="${tideY - 8}" text-anchor="middle" fill="${s.tideLocked ? "#fca5a5" : "#5eead4"}" font-size="11" font-weight="700">Peak Tide ${s.peakTideFt.toFixed(1)} ft</text>
-    <!-- Nearest USGS live depth gauge pill -->
-    ${s.gauge ? `<rect x="20" y="274" width="330" height="38" rx="8" fill="#1e1530" stroke="#a855f7"/>
-    <text x="34" y="297" fill="#e9d5ff" font-size="11" font-weight="700">USGS Gauge: ${s.gauge.ft.toFixed(2)} ft · ${esc(s.gauge.name.slice(0, 22))}</text>` : ""}
+    <text x="723" y="${tideY - 8}" text-anchor="middle" fill="${s.tideLocked ? "#fca5a5" : "#5eead4"}" font-size="10.5" font-weight="700">Peak Tide ${s.peakTideFt.toFixed(1)} ft (${esc(s.stationId)})</text>
+    ${s.gauge ? `<rect x="20" y="274" width="380" height="38" rx="8" fill="#1e1530" stroke="#a855f7"/>
+    <text x="34" y="297" fill="#e9d5ff" font-size="11" font-weight="700">● USGS ${esc(s.gauge.id)}: ${esc(fmtGaugeReading(s.gauge))} · ${esc(s.gauge.name.slice(0, 20))}</text>` : ""}
   `;
 }
 
 function renderIntelMatrix() {
-  if (!CITY) return;
   const tb = $("intelTable")?.tBodies[0];
   if (!tb) return;
-  const rows = CITY.hotspots.slice(0, 30).map((h) => {
-    const isPit = h.max_depth_m > CITY.deep_pit_m;
-    const g = nearestGauge(h.lat, h.lon);
-    const c = nearestCamera(h.lat, h.lon);
-    return { h, isPit, g, c };
-  });
+
+  if (isLA() && LA) {
+    $("intelMatrixTitle").textContent = "Los Angeles Flood & Debris-Flow Intelligence Matrix (Corridors × Live USGS Gauges × Live D7/AlertCA Cameras)";
+    $("intelMatrixSub").textContent = "17 chronic LA roadways/coastal hotspots + 8 wildfire burn-scar debris-flow corridors paired live with nearest USGS stream gauge (ft & cfs) and nearest verification camera.";
+    $("intelCol4").textContent = "Trigger / Extent";
+
+    const items = [
+      ...LA.hotspots.map((h) => ({
+        rank: h.rank, name: h.name, sub: `${h.area} · ${h.impact.slice(0, 62)}…`,
+        cls: h.vertical_class, severe: /Debris|Retarding|Underpass/.test(h.vertical_class),
+        col4: h.trigger.slice(0, 34), lat: h.lat, lon: h.lon, bowlM: 0, triggerNote: h.trigger
+      })),
+      ...LA.burn_scars.map((b, i) => ({
+        rank: LA.hotspots.length + i + 1, name: b.name, sub: `${b.fire_date} · ${b.communities}`,
+        cls: "Debris-Flow Scar", severe: true,
+        col4: `${fmtNum(b.acres)} ac · ${b.trigger_in_hr.split(" ")[0]}`, lat: b.lat, lon: b.lon, bowlM: 0, triggerNote: b.trigger_in_hr
+      }))
+    ];
+
+    tb.innerHTML = items.map((it) => {
+      const g = nearestGauge(it.lat, it.lon);
+      const c = nearestCamera(it.lat, it.lon);
+      return `
+        <tr data-lat="${it.lat}" data-lon="${it.lon}" data-bowl="0" data-name="${esc(it.name)}" data-hclass="${esc(it.cls)}" data-trigger="${esc(it.triggerNote)}">
+          <td class="r">${it.rank}</td>
+          <td><strong>${esc(it.name)}</strong><div style="font-size:.7rem;color:var(--muted)">${esc(it.sub)}</div></td>
+          <td><span class="badge ${it.severe ? "act" : "watch"}" style="font-size:.64rem">${esc(it.cls)}</span></td>
+          <td class="r mono" style="font-size:.72rem">${esc(it.col4)}</td>
+          <td>${g ? `<strong style="color:#c084fc">${esc(fmtGaugeReading(g))}</strong> <span style="font-size:.72rem;color:var(--muted)">(${g.mi.toFixed(1)} mi)</span>` : "—"}</td>
+          <td>${c ? `<span style="color:var(--teal)">${esc(c.name.slice(0, 28))}</span> <span style="font-size:.72rem;color:var(--muted)">(${c.mi.toFixed(1)} mi)</span>` : "—"}</td>
+        </tr>`;
+    }).join("");
+    return;
+  }
+
+  if (!CITY) return;
+  $("intelMatrixTitle").textContent = "Derived Flood Intelligence Matrix (LiDAR × Depth Gauges × Live Cameras)";
+  $("intelMatrixSub").textContent = "Every ranked SF street low spot paired automatically with its vertical class (over-street bowl vs under-street pit), nearest live USGS depth gauge, and nearest live camera.";
+  $("intelCol4").textContent = "LiDAR Depth";
+
+  const rows = CITY.hotspots.slice(0, 30).map((h) => ({
+    h, isPit: h.max_depth_m > CITY.deep_pit_m, g: nearestGauge(h.lat, h.lon), c: nearestCamera(h.lat, h.lon)
+  }));
   tb.innerHTML = rows.map(({ h, isPit, g, c }) => `
     <tr data-lat="${h.lat}" data-lon="${h.lon}" data-bowl="${h.max_depth_m}" data-name="${esc(h.name || h.neighborhood)}">
       <td class="r">${h.rank}</td>
       <td><strong>${esc(h.name || h.neighborhood)}</strong><div style="font-size:.7rem;color:var(--muted)">${esc(h.neighborhood)} · ${h.flood311_150m} 311 reports</div></td>
       <td><span class="badge ${isPit ? "act" : "watch"}" style="font-size:.64rem">${isPit ? "Under-St Pit" : "Over-St Bowl"}</span></td>
       <td class="r mono">${(h.max_depth_m * 3.28084).toFixed(1)} ft</td>
-      <td>${g ? `<strong style="color:#c084fc">${g.ft.toFixed(2)} ft</strong> <span style="font-size:.72rem;color:var(--muted)">(${g.mi.toFixed(1)} mi)</span>` : "—"}</td>
+      <td>${g ? `<strong style="color:#c084fc">${esc(fmtGaugeReading(g))}</strong> <span style="font-size:.72rem;color:var(--muted)">(${g.mi.toFixed(1)} mi)</span>` : "—"}</td>
       <td>${c ? `<span style="color:var(--teal)">${esc(c.name.slice(0, 28))}</span> <span style="font-size:.72rem;color:var(--muted)">(${c.mi.toFixed(1)} mi)</span>` : "—"}</td>
     </tr>`).join("");
 }
@@ -1344,7 +2047,10 @@ function renderIntelMatrix() {
 $("intelTable").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-lat]");
   if (!tr) return;
-  inspectVerticalSlice({ name: tr.dataset.name, lat: +tr.dataset.lat, lon: +tr.dataset.lon, bowlM: +tr.dataset.bowl });
+  inspectVerticalSlice({
+    name: tr.dataset.name, lat: +tr.dataset.lat, lon: +tr.dataset.lon, bowlM: +tr.dataset.bowl,
+    hazardClass: tr.dataset.hclass || null, triggerNote: tr.dataset.trigger || null
+  });
   $("xsecSvg").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
@@ -1355,24 +2061,32 @@ $("mapInspectBtn").addEventListener("click", () => {
 
 $("exportIntelBtn").addEventListener("click", () => {
   const payload = {
-    schema: "waterline.derived-intelligence.v1",
+    schema: "waterline.derived-intelligence.v2",
     generated_at: new Date().toISOString(),
     focus: activeSpot,
+    active_nws_alerts_count: activeAlerts.length,
     inspected_vertical_slice: inspectedSlice,
-    live_usgs_depth_gauges_count: liveGauges.length,
-    live_cameras_count: (usgsCache || []).length + Object.values(camCache).reduce((s, a) => s + a.length, 0),
-    top_corridors: (CITY?.hotspots || []).slice(0, 25).map((h) => ({
-      rank: h.rank, name: h.name || h.neighborhood, neighborhood: h.neighborhood,
-      lat: h.lat, lon: h.lon, lidar_bowl_ft: +(h.max_depth_m * 3.28084).toFixed(2),
-      vertical_class: h.max_depth_m > CITY.deep_pit_m ? "under_street_pit" : "over_street_bowl",
-      nearest_depth_gauge: nearestGauge(h.lat, h.lon),
-      nearest_camera: nearestCamera(h.lat, h.lon),
-    })),
+    live_usgs_gauges_count: liveGauges.length,
+    live_cameras_count: (usgsCache || []).length + (alertCaCache || []).length + Object.values(camCache).reduce((s, a) => s + a.length, 0),
+    top_corridors: isLA() && LA
+      ? LA.hotspots.map((h) => ({
+          rank: h.rank, name: h.name, area: h.area, category: h.category,
+          lat: h.lat, lon: h.lon, vertical_class: h.vertical_class, trigger: h.trigger,
+          nearest_usgs_gauge: nearestGauge(h.lat, h.lon),
+          nearest_camera: nearestCamera(h.lat, h.lon),
+        }))
+      : (CITY?.hotspots || []).slice(0, 25).map((h) => ({
+          rank: h.rank, name: h.name || h.neighborhood, neighborhood: h.neighborhood,
+          lat: h.lat, lon: h.lon, lidar_bowl_ft: +(h.max_depth_m * 3.28084).toFixed(2),
+          vertical_class: h.max_depth_m > CITY.deep_pit_m ? "under_street_pit" : "over_street_bowl",
+          nearest_usgs_gauge: nearestGauge(h.lat, h.lon),
+          nearest_camera: nearestCamera(h.lat, h.lon),
+        })),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "waterline-derived-intelligence.json";
+  a.download = `waterline-intelligence-${activeSpot.id || "focus"}.json`;
   a.click();
 });
 
@@ -1380,59 +2094,161 @@ window.__inspectCoords = (lat, lon, name) => {
   switchTab("intel");
   inspectVerticalSlice({ name, lat, lon, bowlM: 0 });
 };
+window.__flyTo = (lat, lon, zoom = 13) => {
+  switchTab("map");
+  if (map) setTimeout(() => map.flyTo([lat, lon], zoom), 100);
+};
 
-// ---------- Prep & Brief ----------
+// ---------- Prep & Brief (Region-Aware) ----------
 function renderPrep() {
-  if (!CITY || !F) return;
-  const nws = windows(TH.nws_minor).slice(0, 6), top5 = CITY.hotspots.slice(0, 5);
-  const wins = nws.length ? `<ul>${nws.map((w) => `<li>${dayName(w.t.slice(0, 10))}, ${hhmm(w.t)}: ~${w.w.toFixed(2)} ft with anomaly</li>`).join("")}</ul>` : "<p class='card-sub'>No high tide in the next 15 days reaches 7.04 ft.</p>";
+  const th = F?.thresholds || activeTH();
+  const minorVal = primaryMinorThreshold(th);
+  const nwsWins = windows(minorVal).slice(0, 6);
+  const winsHtml = nwsWins.length
+    ? `<ul>${nwsWins.map((w) => `<li>${dayName(w.t.slice(0, 10))}, ${hhmm(w.t)}: ~${w.w.toFixed(2)} ft MLLW with 30d anomaly</li>`).join("")}</ul>`
+    : `<p class='card-sub'>No astronomical high tide + 30d baseline reaches ${minorVal.toFixed(2)} ft MLLW in the next 15 days at ${esc(stationMeta(activeSpot.station).name)} (watch live storm surge residual separately).</p>`;
+
+  if (isLA() && LA) {
+    $("prepTitle").textContent = "Los Angeles Storm & Debris-Flow Prep Checklist";
+    const activeHtml = activeAlerts.length
+      ? `<ul>${activeAlerts.slice(0, 4).map((a) => `<li><strong>${esc(a.event)}</strong> (${esc(a.severity)}): ${esc(a.headline)}</li>`).join("")}</ul>`
+      : `<p class='card-sub'>No live NWS alerts currently returned. Verify directly at <a href="https://www.weather.gov/lox/" target="_blank" rel="noopener">weather.gov/lox</a>.</p>`;
+    $("steps").innerHTML = `
+      <div class="step-card"><h3><span class="step-num">1</span>Verify official NWS LOX warnings &amp; evacuation zones</h3>${activeHtml}<ul><li>Check live evacuation orders/warnings on <a href="https://protect.genasys.com/" target="_blank" rel="noopener">Genasys Protect</a>, <a href="https://ready.lacounty.gov/" target="_blank" rel="noopener">Ready LA County</a>, <a href="https://alert.lacounty.gov/" target="_blank" rel="noopener">Alert LA County</a> &amp; <a href="https://emergency.lacity.gov/" target="_blank" rel="noopener">NotifyLA</a>.</li></ul></div>
+      <div class="step-card"><h3><span class="step-num">2</span>Burn-scar debris-flow watch (~0.50–0.90 in/hr)</h3><ul><li>Highest sensitivity below <strong>Sandy</strong> (May 2026, ~0.50 in/hr), <strong>Palisades</strong> &amp; <strong>Eaton</strong> (Jan 2025, ~0.75–0.90 in/hr), <strong>Franklin</strong>, <strong>Kenneth</strong>, <strong>Hurst</strong>, and <strong>Bridge</strong> scars.</li><li>Sandbags: <a href="https://www.lafd.org/" target="_blank" rel="noopener">LAFD Fire Stations</a> (City of LA) &amp; <a href="https://pw.lacounty.gov/dsg/sandbags/" target="_blank" rel="noopener">LACoFD / LACDPW Sandbag Locator</a>.</li><li>Never drive across flowing mud or canyon wash water along PCH (SR-1), Topanga (SR-27), or Malibu Canyon Rd.</li></ul></div>
+      <div class="step-card"><h3><span class="step-num">3</span>Sepulveda Basin, freeway dips &amp; coastal surge windows</h3>${winsHtml}<ul><li>Monitor Sepulveda Basin crossings (Burbank, Woodley, Victory), I-710 Artesia/Del Amo, I-110 Carson St, Venice Canals, Marina del Rey, Belmont Shore/Naples, and Seal Beach.</li></ul></div>
+      <div class="step-card"><h3><span class="step-num">4</span>Live road closures, outages &amp; catch basin reporting</h3><ul><li>Roads: <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">Caltrans D7 QuickMap</a> &amp; <a href="https://pw.lacounty.gov/roadclosures/" target="_blank" rel="noopener">LACDPW Road Closures</a>.</li><li>Power: <a href="https://www.ladwp.com/outages/power-outage-map" target="_blank" rel="noopener">LADWP</a> &amp; <a href="https://www.sce.com/outage-center/check-outage-status" target="_blank" rel="noopener">SCE Outage Center</a>.</li><li>Drains &amp; shelters: <a href="https://myla311.lacity.org/" target="_blank" rel="noopener">MyLA311</a> (City of LA), LACDPW 1-800-675-HELP, <a href="https://211la.org/" target="_blank" rel="noopener">211 LA</a> (life-threatening emergencies: dial 911).</li></ul></div>`;
+    return;
+  }
+
+  if (!CITY) return;
+  $("prepTitle").textContent = "San Francisco / Bay Area Prep Checklist";
+  const top5 = CITY.hotspots.slice(0, 5);
   $("steps").innerHTML = `
-    <div class="step-card"><h3><span class="step-num">1</span>Waterfront tide windows</h3>${wins}</div>
-    <div class="step-card"><h3><span class="step-num">2</span>Clear priority street drains</h3><p class="card-sub">${CITY.street_drains} street drains in low spots. Top zones: ${CITY.zones.slice(0, 4).map(([n, c]) => `${esc(n)} (${c})`).join(", ")}.</p></div>
+    <div class="step-card"><h3><span class="step-num">1</span>Waterfront tide windows (${esc(stationMeta(activeSpot.station).name)})</h3>${winsHtml}</div>
+    <div class="step-card"><h3><span class="step-num">2</span>Clear priority street drains</h3><p class="card-sub">${CITY.street_drains} SF street drains in low spots. Top zones: ${CITY.zones.slice(0, 4).map(([n, c]) => `${esc(n)} (${c})`).join(", ")}.</p></div>
     <div class="step-card"><h3><span class="step-num">3</span>Verify deep-pit drains &amp; stage low spots</h3><ul>${top5.map((h) => `<li>#${h.rank} ${esc(h.name || h.neighborhood)}: ${h.max_depth_m.toFixed(1)} m bowl · ${h.flood311_150m} past 311 reports</li>`).join("")}</ul></div>`;
 }
 
 function renderBrief() {
+  const stMeta = stationMeta(activeSpot.station);
+  const th = F?.thresholds || stMeta.th;
+  const minorVal = primaryMinorThreshold(th);
+  const week = F?.days?.slice(0, 7) || [];
+  const rainDays = week.filter((d) => d.rain_in !== null);
+  const rain7 = rainDays.reduce((s, d) => s + d.rain_in, 0);
+  const todayStr = week[0]?.date ? dayName(week[0].date) : new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
+
+  if (isLA() && LA) {
+    const sep = liveGauges.find((g) => g.id === "11092450");
+    const sg = liveGauges.find((g) => g.id === "11087020");
+    const alertLine = activeAlerts.length
+      ? `Official NWS LOX alerts (${activeAlerts.length} active): ${activeAlerts.slice(0, 4).map((a) => `${a.event} [${a.severity}]`).join("; ")}.`
+      : `Official NWS LOX alerts: none returned via API right now (confirm at weather.gov/lox).`;
+    const tideLine = F
+      ? `NOAA ${stMeta.name}: live residual ${fmtFt(F.anomaly.latest.residual_ft, true)} ft above prediction (${F.anomaly.latest.observed_ft?.toFixed(2) ?? "—"} ft MLLW obs); 30d anomaly ${fmtFt(F.anomaly.mean_30d_ft, true)} ft.`
+      : `NOAA ${stMeta.name}: live tide feed unavailable — check tidesandcurrents.noaa.gov.`;
+    const gaugeLine = (sep || sg)
+      ? `Live USGS gauges: ${[sep ? `LA River @ Sepulveda Dam ${fmtGaugeReading(sep)}` : "", sg ? `San Gabriel R abv Whittier Narrows ${fmtGaugeReading(sg)}` : ""].filter(Boolean).join("; ")}.`
+      : `Live USGS gauges: check waterservices.usgs.gov or pw.lacounty.gov.`;
+    $("briefText").value = [
+      `DRAFT · Waterline Los Angeles flood screening (${activeSpot.name} · ${todayStr})`,
+      alertLine,
+      tideLine,
+      `NWS rain (7d): ${rainDays.length ? rain7.toFixed(2) + " in" : "n/a"} (watch burn-scar intensity >=0.50 in/hr fresh / >=0.75–0.90 in/hr maturing).`,
+      gaugeLine,
+      `Priority watch corridors: Sepulveda Basin crossings (Burbank/Woodley/Victory), Palisades/Eaton/Sandy/Franklin burn scars, PCH (SR-1), Topanga (SR-27), I-710 Artesia, I-110 Carson St, Venice Canals & Belmont Shore.`,
+      `Screening tool only — not an official warning. Follow NWS LOX (weather.gov/lox), Alert LA County, NotifyLA, Genasys Protect, and Caltrans D7 QuickMap.`
+    ].join("\n\n");
+    return;
+  }
+
   if (!CITY || !F) return;
-  const week = F.days.slice(0, 7), nws = week.filter((d) => d.over.includes("nws_minor"));
-  const rainDays = week.filter((d) => d.rain_in !== null), rain7 = rainDays.reduce((s, d) => s + d.rain_in, 0);
+  const hit = week.filter((d) => d.over.includes("nws_minor") || d.over.includes("nos_minor"));
   $("briefText").value = [
-    `DRAFT · Waterline flood outlook (${dayName(week[0].date)})`,
-    `Tide anomaly (30d): ${fmtFt(F.anomaly.mean_30d_ft, true)} ft above NOAA prediction.`,
-    nws.length ? `Threshold tides (7.04+ ft): ${nws.map((d) => `${dayName(d.date)} ${hhmm(d.high.t)} (~${d.high.with_anomaly_ft.toFixed(2)} ft)`).join("; ")}.` : `No threshold tides in the next 7 days.`,
+    `DRAFT · Waterline flood outlook (${activeSpot.name} · ${todayStr})`,
+    `NOAA ${stMeta.name} 30d anomaly: ${fmtFt(F.anomaly.mean_30d_ft, true)} ft above prediction (latest residual ${fmtFt(F.anomaly.latest.residual_ft, true)} ft).`,
+    hit.length ? `Threshold tides (${minorVal.toFixed(2)}+ ft MLLW): ${hit.map((d) => `${dayName(d.date)} ${hhmm(d.high.t)} (~${d.high.with_anomaly_ft.toFixed(2)} ft)`).join("; ")}.` : `No threshold tides (${minorVal.toFixed(2)}+ ft MLLW) in the next 7 days.`,
     `NWS rain (7d): ${rainDays.length ? rain7.toFixed(2) + " in" : "n/a"}.`,
     `Priority low spots: ${CITY.hotspots.slice(0, 3).map((h) => h.name || h.neighborhood).join(", ")}.`,
-    `Screening tool only. Follow AlertSF and NWS for official warnings.`
+    `Screening tool only. Follow AlertSF and NWS (${activeSpot.wfo || "MTR"}) for official warnings.`
   ].join("\n\n");
 }
 
+function renderFooterAndSources() {
+  if (isLA()) {
+    $("verdictOfficialLinks").innerHTML = `Follow <a href="https://www.weather.gov/lox/" target="_blank" rel="noopener">NWS LOX</a>, <a href="https://alert.lacounty.gov/" target="_blank" rel="noopener">Alert LA County</a>, <a href="https://emergency.lacity.gov/" target="_blank" rel="noopener">NotifyLA</a> &amp; <a href="https://protect.genasys.com/" target="_blank" rel="noopener">Genasys Protect</a>.`;
+    $("footerAgencyLinks").innerHTML = `Screening model only, not an official emergency alert. Follow <a href="https://www.weather.gov/lox/" target="_blank" rel="noopener">NWS LOX</a>, <a href="https://alert.lacounty.gov/" target="_blank" rel="noopener">Alert LA County</a>, <a href="https://emergency.lacity.gov/" target="_blank" rel="noopener">NotifyLA</a> &amp; <a href="https://protect.genasys.com/" target="_blank" rel="noopener">Genasys Protect</a>.`;
+  } else {
+    const wfo = (activeSpot.wfo || "MTR").toLowerCase();
+    $("verdictOfficialLinks").innerHTML = `Follow <a href="https://www.alertsf.org/" target="_blank" rel="noopener">AlertSF</a> &amp; <a href="https://www.weather.gov/${wfo}/" target="_blank" rel="noopener">NWS ${wfo.toUpperCase()}</a>.`;
+    $("footerAgencyLinks").innerHTML = `Screening model only, not an official emergency alert. Follow <a href="https://www.alertsf.org/" target="_blank" rel="noopener">AlertSF</a> &amp; <a href="https://www.weather.gov/${wfo}/" target="_blank" rel="noopener">NWS ${wfo.toUpperCase()}</a>.`;
+  }
+}
+
 function renderSources() {
-  const s = F.sources;
+  const st = activeSpot.station || "9410840";
+  const s = F?.sources;
+  const bbox = gaugeBBoxForSpot(activeSpot);
+  const code = String(activeDist).padStart(2, "0");
   $("sources").innerHTML = `
-    <a href="${esc(s.tide_predictions)}">NOAA CO-OPS 9414290 Predictions</a>
-    <a href="${esc(s.water_level)}">NOAA CO-OPS 9414290 Observed (30d)</a>
-    <a href="${esc(s.rain.url)}">NWS Gridpoint ${esc(s.rain.grid)}</a>
-    <a href="https://api.waterdata.usgs.gov/nims/v0/cameras">USGS HIVIS Nationwide River Cameras (1,443 feeds)</a>
-    <a href="https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json">Caltrans CWWP2 Live CCTV (Districts 1–12)</a>`;
+    <a href="https://api.weather.gov/alerts/active?${activeSpot.nwsZone ? `zone=${activeSpot.nwsZone}` : `point=${activeSpot.lat.toFixed(4)},${activeSpot.lon.toFixed(4)}`}" target="_blank" rel="noopener">NWS Active Official Alerts API (${esc(activeSpot.nwsZone || activeSpot.name)})</a>
+    ${s ? `<a href="${esc(s.tide_predictions)}" target="_blank" rel="noopener">NOAA CO-OPS ${esc(st)} Predictions</a>
+    <a href="${esc(s.water_level)}" target="_blank" rel="noopener">NOAA CO-OPS ${esc(st)} Observed (30d)</a>
+    <a href="${esc(s.rain.url)}" target="_blank" rel="noopener">NWS Gridpoint (${esc(s.rain.grid)})</a>` : ""}
+    <a href="https://waterservices.usgs.gov/nwis/iv/?format=json&amp;bBox=${esc(bbox)}&amp;parameterCd=00065,00060&amp;siteStatus=active" target="_blank" rel="noopener">USGS NWIS Live Stream &amp; Depth Gauges (${esc(bbox)})</a>
+    <a href="https://api.waterdata.usgs.gov/nims/v0/cameras" target="_blank" rel="noopener">USGS HIVIS Nationwide River Cameras (1,443 feeds)</a>
+    <a href="https://cameras.alertcalifornia.org/public-camera-data/all_cameras-v3.json" target="_blank" rel="noopener">AlertCalifornia Panoramic Cameras (1,310 CA feeds)</a>
+    <a href="https://cwwp2.dot.ca.gov/data/d${activeDist}/cctv/cctvStatusD${code}.json" target="_blank" rel="noopener">Caltrans CWWP2 Live CCTV (District ${activeDist})</a>
+    ${isLA() ? `<a href="data/la.json" target="_blank" rel="noopener">Waterline Curated LA Hydrology &amp; Burn-Scar Reference (la.json)</a>` : `<a href="data/city.json" target="_blank" rel="noopener">Waterline SF LiDAR Drains &amp; Hotspots (city.json)</a>`}`;
 }
 
 // ---------- Controls ----------
-async function selectDistrict(dist) {
+function renderRegionLayerChips() {
+  const laMode = isLA();
+  document.querySelectorAll("#layers .layer-chip[data-region]").forEach((el) => {
+    const show = laMode ? el.dataset.region === "la" : el.dataset.region === "sf";
+    el.style.display = show ? "" : "none";
+  });
+}
+
+async function selectDistrict(dist, seq = spotSeq) {
   activeDist = dist;
   $("caltransSelect").value = String(dist);
   await Promise.allSettled([fetchUSGSCameras(), fetchAlertCACameras(), fetchDistrictCameras(dist)]);
+  if (seq !== spotSeq) return;
   renderCameras();
 }
 
-document.querySelectorAll("#spotBar .chip[data-spot]").forEach((b) => b.addEventListener("click", async () => {
-  const spot = SPOTS[b.dataset.spot]; if (!spot) return;
+async function activateSpot(spot, forceLive = false) {
+  const seq = ++spotSeq;
   activeSpot = { ...spot };
-  document.querySelectorAll("#spotBar .chip").forEach((x) => x.classList.remove("active"));
-  b.classList.add("active");
+  document.querySelectorAll("#spotBar .chip").forEach((x) => x.classList.toggle("active", x.dataset.spot === spot.id));
+  renderRegionLayerChips();
+  renderFooterAndSources();
+  renderDrawerTables();
+  renderLAIntelPanel();
   if (map) map.flyTo([spot.lat, spot.lon], spot.zoom);
-  await Promise.all([loadForecast(false), selectDistrict(spot.dist)]);
+
+  await Promise.all([
+    fetchLiveNWSAlerts(spot, forceLive, seq),
+    loadForecast(forceLive, seq),
+    selectDistrict(spot.dist, seq),
+    fetchLiveDepthGauges(spot, forceLive, seq),
+  ]);
+  if (seq !== spotSeq) return;
+  renderForecast();
+  renderPrep();
+  renderBrief();
+  renderSources();
   renderIntelMatrix();
-  inspectVerticalSlice({ name: spot.name, lat: spot.lat, lon: spot.lon, bowlM: 0 });
+  renderLAIntelPanel();
+  inspectVerticalSlice({ name: spot.name, lat: spot.lat, lon: spot.lon, bowlM: spot.id === "sf" ? (CITY?.hotspots?.[0]?.max_depth_m || 0) : 0 });
+}
+
+document.querySelectorAll("#spotBar .chip[data-spot]").forEach((b) => b.addEventListener("click", () => {
+  const spot = SPOTS[b.dataset.spot]; if (!spot) return;
+  activateSpot(spot, false);
 }));
 
 $("geoBtn").addEventListener("click", () => {
@@ -1440,20 +2256,27 @@ $("geoBtn").addEventListener("click", () => {
   $("geoBtn").textContent = "Locating…";
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const lat = pos.coords.latitude, lon = pos.coords.longitude;
-    const isSac = haversineMi(lat, lon, SPOTS.sac.lat, SPOTS.sac.lon) < haversineMi(lat, lon, SPOTS.sf.lat, SPOTS.sf.lon);
-    const dist = isSac ? 3 : 4;
-    activeSpot = {
+    const dLA = haversineMi(lat, lon, SPOTS.la.lat, SPOTS.la.lon);
+    const dSac = haversineMi(lat, lon, SPOTS.sac.lat, SPOTS.sac.lon);
+    const dSF = haversineMi(lat, lon, SPOTS.sf.lat, SPOTS.sf.lon);
+    let region = "sf", dist = 4, station = "9414290", stationName = STATIONS["9414290"].name, nwsZone = null, wfo = "MTR";
+    if (dLA <= dSac && dLA <= dSF && dLA < 120) {
+      region = "la"; dist = 7; nwsZone = "CAC037"; wfo = "LOX";
+      const useHarbor = lat < 33.88;
+      station = useHarbor ? "9410660" : "9410840";
+      stationName = STATIONS[station].name;
+    } else if (dSac < dSF) {
+      region = "norcal"; dist = 3; station = "9415144"; stationName = STATIONS["9415144"].name; wfo = "STO";
+    }
+    const geoSpot = {
       id: `geo-${lat.toFixed(2)},${lon.toFixed(2)}`,
-      name: "Your location",
-      lat, lon, zoom: 13, dist,
-      station: isSac ? "9415144" : "9414290",
-      stationName: isSac ? "Port Chicago / Delta (9415144)" : "San Francisco (9414290)",
-      grid: null,
+      region, name: "Your location",
+      lat, lon, zoom: 13, dist, station, stationName, grid: null, nwsZone, wfo,
     };
+    $("geoBtn").textContent = "My location";
+    await activateSpot(geoSpot, false);
     document.querySelectorAll("#spotBar .chip").forEach((x) => x.classList.remove("active"));
-    $("geoBtn").classList.add("active"); $("geoBtn").textContent = "My location";
-    if (map) map.flyTo([lat, lon], 13);
-    await Promise.all([loadForecast(false), selectDistrict(dist)]);
+    $("geoBtn").classList.add("active");
   }, () => { $("geoBtn").textContent = "Use my location"; });
 });
 
@@ -1466,7 +2289,10 @@ $("caltransSelect").addEventListener("change", () => { activeFeed = "all"; selec
 $("camWaterOnly").addEventListener("change", renderCameras);
 $("camSearch").addEventListener("input", renderCameras);
 $("camRefreshBtn").addEventListener("click", () => { camTick = Math.floor(Date.now() / 1000); renderCameras(); });
-$("reloadBtn").addEventListener("click", () => { camTick = Math.floor(Date.now() / 1000); loadForecast(true); renderCameras(); });
+$("reloadBtn").addEventListener("click", () => {
+  camTick = Math.floor(Date.now() / 1000);
+  activateSpot(activeSpot, true);
+});
 $("copyBrief").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("briefText").value); $("copied").textContent = "Copied to clipboard."; }
   catch { $("briefText").select(); $("copied").textContent = "Selected — press Cmd/Ctrl+C."; }
@@ -1474,11 +2300,12 @@ $("copyBrief").addEventListener("click", async () => {
 setInterval(() => { if ($("camAutoRefresh").checked) { camTick = Math.floor(Date.now() / 1000); renderCameras(); } }, 60000);
 
 (async () => {
-  CITY = await getJSON("data/city.json");
-  initMap(); renderCity();
-  await Promise.all([loadForecast(false), selectDistrict(4), fetchLiveDepthGauges()]);
-  renderIntelMatrix();
-  inspectVerticalSlice({ name: activeSpot.name, lat: activeSpot.lat, lon: activeSpot.lon, bowlM: CITY.hotspots[0]?.max_depth_m || 0 });
+  const [cityRes, laRes] = await Promise.allSettled([getJSON("data/city.json"), getJSON("data/la.json")]);
+  CITY = cityRes.status === "fulfilled" ? cityRes.value : null;
+  LA = laRes.status === "fulfilled" ? laRes.value : null;
+  initMap();
+  wireDrawerClicks();
+  await activateSpot(activeSpot, false);
 })();
 </script>
 </body>
