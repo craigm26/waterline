@@ -69,11 +69,7 @@ That unsigned build is the free compile check. A signed archive goes to TestFlig
 
 ## TestFlight
 
-`archive_upload.sh` archives, signs with the team's distribution identity and uploads in one go. Run it on the Mac with the keychain password piped in the same SSH connection (each connection is a new security session):
-
-```bash
-ssh $SSHOPTS $MAC 'cd waterline-ios && KEYCHAIN_PASSWORD=$(cat) ./archive_upload.sh 68T2S87K39 <ISSUER_ID>' < <(op item get <id> --vault Civqo --fields password --reveal)
-```
+`archive_upload.sh archive` makes a signed archive on the build Mac and checks it (free, repeat at will). `archive_upload.sh upload` sends that same archive, once. Each platform (iOS, visionOS) is its own archive and upload. The arguments are at the top of the script. The `ci.keychain-db` password goes in on stdin, never on a command line, because the Mac is shared.
 
 Bump `CURRENT_PROJECT_VERSION` in `project.yml` before every upload. Uploads are capped at about 20 per version per day, so batch changes into one upload per session.
 
