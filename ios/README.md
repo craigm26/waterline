@@ -96,8 +96,9 @@ XCUITest doesn't run on the headless Mac, so Debug builds read launch settings i
 | Setting | Effect |
 |---|---|
 | `WL_PIN=37.7636,-122.4148` | pins that spot, as a tap on the Map would |
-| `WL_TAB=map` | opens on the Map tab |
-| `WL_SCROLL=coast` (or `enso`, `river`, `rain`) | scrolls the Here tab to that card once the report loads |
+| `WL_TAB=map` (or `cameras`) | opens on that tab |
+| `WL_SCROLL=coast` (or `enso`, `river`, `rain`, `next`, `slice`, `la`) | scrolls the Here tab to that card once the report loads |
+| `WL_FAIL=api.weather.gov,hazards.fema.gov` | fails every `Net.json` request to those hosts, to see what the app says when a source is down |
 | `WL_3D=1` | opens the 3D ground for the spot |
 | `-storm "100-yr day"` (launch argument) | picks the storm in the 3D view and Map |
 

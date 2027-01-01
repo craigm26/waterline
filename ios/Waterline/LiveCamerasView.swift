@@ -217,14 +217,19 @@ struct CameraTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                PrivacyBlurredCameraImage(url: camera.imageURL(cacheBust: refreshTick), contentMode: .fill)
+                // The tile sets the size and the frame fills it. Sized by the image, a wide frame
+                // spills over the next tile.
+                Color.clear
                     .frame(height: 112)
                     .frame(maxWidth: .infinity)
+                    .overlay { PrivacyBlurredCameraImage(url: camera.imageURL(cacheBust: refreshTick), contentMode: .fill) }
                     .clipped()
+                    .contentShape(Rectangle())
 
                 HStack(spacing: 4) {
                     Text(camera.source.rawValue)
                         .font(.caption2.bold())
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(camera.source == .usgs ? Color.teal.opacity(0.85) : Color.blue.opacity(0.85), in: Capsule())
@@ -232,6 +237,7 @@ struct CameraTile: View {
                     Spacer()
                     Text(distanceMiles)
                         .font(.caption2.monospacedDigit().bold())
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(.ultraThinMaterial, in: Capsule())

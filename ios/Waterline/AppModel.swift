@@ -7,7 +7,7 @@ import SwiftUI
 final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     enum Tab: Hashable { case here, map, cameras, ar }
 
-    struct QuickPlace: Identifiable, Hashable {
+    struct QuickPlace: Identifiable, Hashable, Codable {
         let id: String
         let name: String
         let lat: Double
@@ -45,6 +45,12 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var roomDepthFt: Double?
     @Published var roomPlaying = false
 
+    /// Spots the person saved (home, work, a parent's house). Kept on this device only.
+    @Published private(set) var saved: [QuickPlace] = [] {
+        didSet { if let d = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(d, forKey: Self.savedKey) } }
+    }
+    private static let savedKey = "savedPlaces"
+
     private let manager = CLLocationManager()
     private var reportedAt: CLLocationCoordinate2D?
     private var job: Task<Void, Never>?
@@ -54,6 +60,7 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     override init() {
         super.init()
+        if let d = UserDefaults.standard.data(forKey: Self.savedKey), let s = try? JSONDecoder().decode([QuickPlace].self, from: d) { saved = s }
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = 15
@@ -63,7 +70,7 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         #if DEBUG
         // Simulator screenshots: WL_PIN="37.7636,-122.4148" WL_TAB=map|ar. See ios/README.md.
         let env = ProcessInfo.processInfo.environment
-        if let t = env["WL_TAB"] { tab = t == "map" ? .map : t == "ar" ? .ar : .here }
+        if let t = env["WL_TAB"] { tab = t == "map" ? .map : t == "ar" ? .ar : t == "cameras" ? .cameras : .here }
         if let p = env["WL_PIN"]?.split(separator: ",").compactMap({ Double($0) }), p.count == 2, pinned == nil {
             pin(.init(latitude: p[0], longitude: p[1]))
         }
@@ -75,13 +82,40 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    /// The saved spot being looked at, if any.
+    var savedHere: QuickPlace? { target.flatMap { t in saved.first { Geo.distance($0.coordinate, t) < 30 } } }
+
+    func save(_ name: String, at c: CLLocationCoordinate2D) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        saved.append(QuickPlace(id: UUID().uuidString, name: n.isEmpty ? "Saved spot" : n, lat: c.latitude, lon: c.longitude))
+    }
+
+    func forget(_ p: QuickPlace) { saved.removeAll { $0.id == p.id } }
+
+    /// The built-in cities, nearest first once we know where the phone is.
+    var nearbyPlaces: [QuickPlace] {
+        guard let g = gps else { return Self.quickPlaces }
+        return Self.quickPlaces.sorted { Geo.distance($0.coordinate, g) < Geo.distance($1.coordinate, g) }
+    }
+
     func pin(_ c: CLLocationCoordinate2D) { pinned = c; refresh(force: true) }
     func unpin() { pinned = nil; refresh(force: true) }
 
     /// Rebuild the report when the target moved more than 40 m, or when forced.
     func refresh(force: Bool = false) {
-        guard let t = target else { return }
-        if !force, let last = reportedAt, Geo.distance(last, t) < 40 { return }
+        guard let t = target else {
+            // Left a pin before the phone has a fix: the pin's report isn't about here.
+            if force { job?.cancel(); loading = false; report = nil; reportedAt = nil }
+            return
+        }
+        if !force {
+            // Let a running check finish. In a moving car every 40 m would cancel the last one,
+            // and no report would ever arrive.
+            if loading { return }
+            if let last = reportedAt, Geo.distance(last, t) < 40 { return }
+        }
+        // Another place's numbers must not sit under this place's name while it loads.
+        if force, let r = report, Geo.distance(r.coordinate, t) > 200 { report = nil }
         reportedAt = t
         laIntel = LAFloodIntel.summary(at: t)
         job?.cancel()
@@ -96,7 +130,15 @@ final class AppModel: NSObject, ObservableObject, CLLocationManagerDelegate {
             if arScenarioID == nil || !r.scenarios.contains(where: { $0.id == arScenarioID }) {
                 arScenarioID = r.scenarios.first(where: { $0.depthFt != nil && !$0.isStressTest })?.id ?? r.scenarios.first?.id
             }
+            if pinned == nil { refresh() }   // moved on while it loaded
         }
+    }
+
+    /// Take new readings once these are old: 15 minutes, or 3 when a source didn't answer.
+    /// Left alone in the camera view, where a new report would restart the water.
+    func refreshIfStale() {
+        guard let r = report, !loading, tab != .ar else { return }
+        if Date().timeIntervalSince(r.builtAt) > (r.unanswered.isEmpty ? 900 : 180) { refresh(force: true) }
     }
 
     // MARK: CLLocationManagerDelegate

@@ -39,9 +39,9 @@ struct CaltransCamera: Identifiable, Hashable {
             "embarcadero", "marina", "harbor", "pier", "slough", "delta",
             "levee", "channel", "pocket", "natomas", "dumbarton", "san mateo",
             "golden gate", "bayshore", "tunnel", "underpass", "alemany", "cesar chavez",
-            "fdr", "west side", "brooklyn", "manhattan", "hudson", "east river", "101", "280", "80", "5",
+            "fdr", "west side", "hudson", "east river",
             "pch", "topanga", "malibu", "sepulveda", "ballona", "palisades", "eaton", "altadena",
-            "la river", "arroyo", "dominguez", "compton", "710", "110", "405", "210", "10"
+            "la river", "arroyo", "dominguez", "compton"
         ]
         return tokens.contains(where: { s.contains($0) })
     }
@@ -137,6 +137,9 @@ final class CaltransCameraStore: ObservableObject {
     @Published var loadingNYC = false
     @Published var lastError: String?
     @Published var refreshTick: Int = Int(Date().timeIntervalSince1970)
+
+    /// True once a first round of feeds has finished, so "none nearby" isn't said too early.
+    @Published private(set) var settled = false
 
     private var fetchedAt: [CaltransDistrict: Date] = [:]
     private var usgsFetchedAt: Date?
@@ -317,11 +320,18 @@ final class CaltransCameraStore: ObservableObject {
     }
 
     /// Nearest cameras across all loaded public feeds (USGS nationwide + Caltrans + NYC DOT).
-    func nearestCameras(to coord: CLLocationCoordinate2D, limit: Int = 24) -> [CaltransCamera] {
-        return Array(allLoadedCameras.sorted { $0.distanceMeters(from: coord) < $1.distanceMeters(from: coord) }.prefix(limit))
+    func nearestCameras(to coord: CLLocationCoordinate2D, limit: Int = 24, withinMiles: Double = .infinity) -> [CaltransCamera] {
+        allLoadedCameras.map { ($0, $0.distanceMeters(from: coord)) }
+            .filter { $0.1 <= withinMiles * 1609.34 }
+            .sorted { $0.1 < $1.1 }
+            .prefix(limit).map(\.0)
     }
 
+    /// How far a camera can be and still say anything about a spot.
+    static let nearbyMiles = 15.0
+
     func ensureLoaded(near coord: CLLocationCoordinate2D) async {
+        defer { if !Task.isCancelled { settled = true } }
         async let u: Void = loadUSGS()
         if let dist = CaltransDistrict.nearest(to: coord) {
             async let c: Void = load(district: dist)

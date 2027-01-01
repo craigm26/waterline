@@ -14,6 +14,8 @@ struct HereView: View {
     @State private var allFindings = false
     @State private var showAllAlerts = false
     @State private var showAllLAResources = false
+    @State private var naming = false
+    @State private var newName = ""
     @State private var selectedCamera: CaltransCamera?
     #if DEBUG
     @State private var debug3D = false
@@ -39,15 +41,12 @@ struct HereView: View {
                         dashboardKPIs(r)
                         if !r.alerts.isEmpty { liveAlertsCard(r) }
                         summary(r)
-                        if let la = r.laIntel { laFloodIntelCard(la, report: r) }
-                        VerticalSliceCard(
-                            report: r,
-                            nearestCamera: cameraStore.nearestCameras(to: r.coordinate, limit: 1).first,
-                            onTapCamera: { selectedCamera = $0 }
-                        )
-                        liveCameraStrip(r)
-                        nextDays(r)
+                        nextDays(r).id("next")
                         seeIt(r)
+                        if !r.actions.isEmpty { todo(r) }
+                        if let la = r.laIntel { laFloodIntelCard(la, report: r).id("la") }
+                        liveCameraStrip(r)
+                        VerticalSliceCard(report: r).id("slice")
                         lidarLink(r)
                         regionOffer(r)
                         if isWide {
@@ -63,7 +62,6 @@ struct HereView: View {
                             river(r).id("river")
                             rain(r).id("rain")
                         }
-                        if !r.actions.isEmpty { todo(r) }
                         ForEach(r.problems, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
                         footer
                     } else {
@@ -108,9 +106,17 @@ struct HereView: View {
                     NavigationLink { DataPacksView() } label: { Image(systemName: "arrow.down.circle") }
                         .accessibilityLabel("Offline data")
                     Button { showInfo = true } label: { Image(systemName: "info.circle") }
+                        .accessibilityLabel("About Waterline")
                 }
             }
             .sheet(isPresented: $showInfo) { InfoView() }
+            .alert("Save this spot", isPresented: $naming) {
+                TextField("Home, work, school…", text: $newName)
+                Button("Save") { if let c = model.report?.coordinate { model.save(newName, at: c) } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("It stays on this device and shows first in the row of spots.")
+            }
             .sheet(isPresented: $showSearch) { PlaceSearchSheet().environmentObject(model) }
             .sheet(item: $selectedCamera) { cam in
                 CameraDetailSheet(camera: cam, origin: model.report?.coordinate ?? cam.coordinate)
@@ -145,8 +151,24 @@ struct HereView: View {
                 }
                 .buttonStyle(.plain)
 
-                ForEach(AppModel.quickPlaces) { place in
-                    let active = model.pinned.map { Geo.distance($0, place.coordinate) < 500 } ?? false
+                ForEach(model.saved) { place in
+                    let active = model.pinned.map { Geo.distance($0, place.coordinate) < 30 } ?? false
+                    Button {
+                        model.pin(place.coordinate)
+                    } label: {
+                        Label(place.name, systemImage: "bookmark.fill")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(active ? Color.accentColor : Color(.secondarySystemFill), in: Capsule())
+                            .foregroundStyle(active ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { model.forget(place) } }
+                }
+
+                ForEach(model.nearbyPlaces) { place in
+                    let active = model.pinned.map { Geo.distance($0, place.coordinate) < 30 } ?? false
                     Button {
                         model.pin(place.coordinate)
                     } label: {
@@ -165,25 +187,25 @@ struct HereView: View {
 
     private func dashboardKPIs(_ r: SpotReport) -> some View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: isWide ? 4 : 2)
-        let riskColor: Color = r.level == .high ? .red : r.level == .watch ? .orange : .green
-        let riskWord = r.level == .high ? "High" : r.level == .watch ? "Watch" : "Clear"
         let rainText = r.rain.map { String(format: "%.2f in", $0.next72In) } ?? "—"
         let tideText: String = {
             if let m = r.coastalMarginFt { return String(format: "%+.1f ft", m) }
             if let g = r.gauges.first, let obs = g.observed { return String(format: "%.1f ft", obs) }
             return "—"
         }()
-        let tideSub = r.coastalMarginFt != nil ? "Tide margin" : "Nearest river"
-        let nearCams = cameraStore.nearestCameras(to: r.coordinate, limit: 12).count
+        let tideSub = r.coastalMarginFt != nil ? "Above top tide" : "Nearest river"
+        let tideFrom = r.coastalMarginFt != nil ? r.tide?.stationName : r.gauges.first?.name
+        let nearCams = cameraStore.nearestCameras(to: r.coordinate, limit: 100, withinMiles: CaltransCameraStore.nearbyMiles).count
+        let camText = nearCams >= 100 ? "100+" : nearCams > 0 ? "\(nearCams)" : cameraStore.settled ? "None" : "Loading…"
 
         return LazyVGrid(columns: cols, spacing: 10) {
-            KPITile(title: "Risk now", value: riskWord, subtitle: r.placeLabel ?? "This spot", tint: riskColor, icon: "shield.lefthalf.filled")
-            KPITile(title: "Next 3 days rain", value: rainText, subtitle: r.next72.reaches ? "Water ponds here" : "NWS forecast", tint: .blue, icon: "cloud.rain.fill")
-            KPITile(title: tideSub, value: tideText, subtitle: r.tide?.stationName ?? "Official gauge", tint: .teal, icon: "water.waves")
+            KPITile(title: "Flood risk", value: r.level.word, subtitle: r.unanswered.isEmpty ? r.placeLabel ?? "This spot" : "\(r.unanswered.count) source\(r.unanswered.count == 1 ? "" : "s") didn't answer", tint: r.level.tint, icon: r.level == .unknown ? "questionmark.circle" : "shield.lefthalf.filled")
+            KPITile(title: "Next 3 days rain", value: rainText, subtitle: r.rain == nil ? "NWS didn't answer" : "NWS forecast", tint: .blue, icon: "cloud.rain.fill")
+            KPITile(title: tideSub, value: tideText, subtitle: tideFrom ?? (r.unanswered.contains(SpotReport.riverSource) ? "NWS didn't answer" : "No gauge nearby"), tint: .teal, icon: "water.waves")
             Button {
                 model.tab = .cameras
             } label: {
-                KPITile(title: "Live cameras", value: nearCams > 0 ? "\(nearCams) nearby" : "Loading…", subtitle: "USGS · Caltrans · NYC", tint: .indigo, icon: "video.fill")
+                KPITile(title: "Public cameras", value: camText, subtitle: "Within \(Int(CaltransCameraStore.nearbyMiles)) miles", tint: .indigo, icon: "video.fill")
             }
             .buttonStyle(.plain)
         }
@@ -191,16 +213,18 @@ struct HereView: View {
 
     @ViewBuilder
     private func liveCameraStrip(_ r: SpotReport) -> some View {
-        let cams = cameraStore.nearestCameras(to: r.coordinate, limit: isWide ? 4 : 3)
+        let cams = cameraStore.nearestCameras(to: r.coordinate, limit: isWide ? 4 : 3, withinMiles: CaltransCameraStore.nearbyMiles)
         Card {
             HStack {
-                Label("Verify on live cameras", systemImage: "video.fill")
+                Label("Nearby public cameras", systemImage: "video.fill")
                     .font(.headline)
                 Spacer()
                 Button("See all") { model.tab = .cameras }
                     .font(.subheadline)
             }
-            if cams.isEmpty {
+            if cams.isEmpty, cameraStore.settled {
+                Text("No public camera found within \(Int(CaltransCameraStore.nearbyMiles)) miles of this spot.").font(.caption).foregroundStyle(.secondary)
+            } else if cams.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Loading nearest USGS & DOT cameras…").font(.caption).foregroundStyle(.secondary)
@@ -228,15 +252,34 @@ struct HereView: View {
                 Text(model.report?.placeLabel ?? (model.usingPin ? "Pinned spot" : "Your location")).font(.subheadline.bold())
                 Text(model.usingPin ? "Pinned on the map" : model.gpsAccuracyM.map { "GPS ±\(Int(($0 * Geo.ftPerM).rounded())) ft" } ?? "Finding you…")
                     .font(.caption).foregroundStyle(.secondary)
+                if let at = model.report?.builtAt {
+                    TimelineView(.everyMinute) { t in
+                        Text(Self.age(at, now: t.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
             Spacer()
             if model.loading { ProgressView() }
+            if model.report != nil {
+                let kept = model.savedHere
+                Button {
+                    if let kept { model.forget(kept) } else { newName = ""; naming = true }
+                } label: {
+                    Image(systemName: kept == nil ? "bookmark" : "bookmark.fill")
+                }
+                .accessibilityLabel(kept == nil ? "Save this spot" : "Remove this saved spot")
+            }
             if model.usingPin { Button("Use my location") { model.unpin() }.font(.caption) }
         }
     }
 
+    private static func age(_ d: Date, now: Date) -> String {
+        let m = Int(now.timeIntervalSince(d) / 60)
+        return m < 1 ? "Updated just now" : m < 60 ? "Updated \(m) min ago" : "Updated \(m / 60) h ago"
+    }
+
     private func summary(_ r: SpotReport) -> some View {
-        let tint: Color = r.level == .high ? .red : r.level == .watch ? .orange : .green
+        let tint = r.level.tint
         return Card(tint: tint) {
             Text(r.title).font(.title3.bold())
             let shown = allFindings ? r.findings : Array(r.findings.prefix(4))
@@ -247,6 +290,10 @@ struct HereView: View {
             if r.findings.count > 4 {
                 Button(allFindings ? "Show fewer" : "Show \(r.findings.count - 4) more") { withAnimation { allFindings.toggle() } }
                     .font(.subheadline)
+            }
+            if !r.unanswered.isEmpty {
+                Button { model.refresh(force: true) } label: { Label("Check again", systemImage: "arrow.clockwise") }
+                    .buttonStyle(.bordered).disabled(model.loading)
             }
         }
     }
@@ -336,9 +383,7 @@ struct HereView: View {
             }
 
             // 1. Burn-scar debris-flow zones + 0.50 in/hr threshold guidance
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Post-fire debris-flow zones & rainfall trigger")
-                    .font(.subheadline.bold())
+            LAFold(title: "Post-fire debris-flow zones & rainfall trigger") {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(String(format: "Trigger guidance ●: %.2f in/hr (fresh <1 yr scars) · %.2f–0.90 in/hr (1–2 yr scars)",
                                 la.system.debris_flow_guidance.fresh_scar_in_per_hr,
@@ -379,9 +424,7 @@ struct HereView: View {
             Divider()
 
             // 2. Watersheds, channels & dams
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Watersheds, channels & flood-control dams")
-                    .font(.subheadline.bold())
+            LAFold(title: "Watersheds, channels & flood-control dams") {
                 Text("\(la.system.agency) ●: \(la.system.debris_basins), \(la.system.major_dams), \(la.system.open_channels), \(la.system.storm_drains).")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -413,9 +456,7 @@ struct HereView: View {
             Divider()
 
             // 3. Nearby chronic flood & closure hotspots
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Nearby chronic flood & road-closure hotspots")
-                    .font(.subheadline.bold())
+            LAFold(title: "Nearby chronic flood & road-closure hotspots") {
                 ForEach(la.nearestHotspots) { item in
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -452,9 +493,7 @@ struct HereView: View {
             Divider()
 
             // 4. Authoritative LA emergency, sandbag & evacuation links
-            VStack(alignment: .leading, spacing: 6) {
-                Text("LA emergency, evacuation & sandbag links")
-                    .font(.subheadline.bold())
+            LAFold(title: "LA emergency, evacuation & sandbag links") {
                 let visibleRes = showAllLAResources ? la.resources : Array(la.resources.prefix(6))
                 ForEach(visibleRes) { res in
                     if let url = res.linkURL {
@@ -691,6 +730,21 @@ struct HereView: View {
     }
 }
 
+/// A section that starts folded, so a long reference card stays one screen tall.
+private struct LAFold<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 6) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+        } label: {
+            Text(title).font(.subheadline.bold()).foregroundStyle(.primary).multilineTextAlignment(.leading)
+        }
+    }
+}
+
 struct Card<Content: View>: View {
     var tint: Color = .secondary
     @ViewBuilder var content: Content
@@ -814,7 +868,7 @@ struct PlaceSearchSheet: View {
             List {
                 if query.isEmpty {
                     Section("Quick cities") {
-                        ForEach(AppModel.quickPlaces) { place in
+                        ForEach(model.saved + model.nearbyPlaces) { place in
                             Button {
                                 model.pin(place.coordinate)
                                 dismiss()
@@ -853,8 +907,10 @@ struct PlaceSearchSheet: View {
             .navigationTitle("Check any spot")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Address, intersection, or city")
-            .onChange(of: query) { _, next in
-                Task { await runSearch(next) }
+            .task(id: query) {
+                // Wait for a pause in typing; a newer query cancels this one.
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled { await runSearch(query) }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -864,9 +920,9 @@ struct PlaceSearchSheet: View {
 
     private func runSearch(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else { results = []; return }
+        guard trimmed.count >= 2 else { results = []; searching = false; return }
         searching = true
-        defer { searching = false }
+        defer { if !Task.isCancelled { searching = false } }
         let req = MKLocalSearch.Request()
         req.naturalLanguageQuery = trimmed
         if let center = model.target {
@@ -874,9 +930,10 @@ struct PlaceSearchSheet: View {
         }
         do {
             let resp = try await MKLocalSearch(request: req).start()
+            guard !Task.isCancelled else { return }
             results = Array(resp.mapItems.prefix(10))
         } catch {
-            results = []
+            if !Task.isCancelled { results = [] }
         }
     }
 }

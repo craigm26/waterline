@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import SwiftUI
 
 /// Provenance, per the repo rule: official = solid, derived = outlined, assumed = hatched.
 enum Provenance {
@@ -32,7 +33,26 @@ struct WaterScenario: Identifiable, Hashable {
 
 /// Everything Waterline knows about one spot. Built by `SpotReport.build(at:)`.
 struct SpotReport {
-    enum Level { case low, watch, high }
+    /// `unknown` = nothing found, but a source that could have raised the risk didn't answer.
+    enum Level {
+        case low, watch, high, unknown
+        var word: String {
+            switch self {
+            case .high: return "High"
+            case .watch: return "Watch"
+            case .low: return "Low"
+            case .unknown: return "Incomplete"
+            }
+        }
+        var tint: Color {
+            switch self {
+            case .high: return .red
+            case .watch: return .orange
+            case .low: return .green
+            case .unknown: return .gray
+            }
+        }
+    }
 
     let coordinate: CLLocationCoordinate2D
     var placeLabel: String?
@@ -86,6 +106,10 @@ struct SpotReport {
     var forecastStages: GaugeDetail?
     var gridName: String?
     var problems: [String] = []
+    /// When these readings were taken.
+    var builtAt = Date()
+    /// Sources that feed the risk level and didn't answer. A risk of "low" needs this to be empty.
+    var unanswered: [String] = []
 
     // MARK: derived numbers
 
@@ -122,7 +146,7 @@ struct SpotReport {
         if m < 1 || (bowlFt >= 1 && (inZone || floodReports >= 10)) || riverNow || severeNWS || ["V", "VE"].contains(fema?.zone ?? "") { return .high }
         if m < 3 || bowlFt >= 0.5 || inZone || floodReports >= 5 || (nearbyBowl?.valueFt ?? 0) >= 1.5
             || floodNWS || (fema?.inSFHA ?? false) || !(caMaps?.in100.isEmpty ?? true) || !(caMaps?.in200.isEmpty ?? true) || (riverMajorAboveGroundFt ?? -1) > 0 || (fema?.subtype ?? "").uppercased().contains("LEVEE") { return .watch }
-        return .low
+        return unanswered.isEmpty ? .low : .unknown
     }
 
     var title: String {
@@ -130,6 +154,7 @@ struct SpotReport {
         case .high: return "Higher flood risk here"
         case .watch: return "Some flood risk here"
         case .low: return "Low flood risk here"
+        case .unknown: return "Can't give a full answer here"
         }
     }
 
@@ -168,8 +193,11 @@ struct SpotReport {
             if connectivityKnown, bowlFt >= 0.5, let g = groundMLLW, w > g {
                 out.append(String(format: "Your ground is below that tide, but higher ground around you keeps the Bay out until it reaches %.1f ft.", g + bowlFt))
             }
-        } else if tide == nil, ground != nil {
+        } else if tide == nil, ground != nil, !unanswered.contains(Self.tideSource) {
             out.append("No tide gauge within 60 km, so coastal flooding isn't assessed here.")
+        }
+        if let t = tide, ground != nil, groundMLLW == nil {
+            out.append("NOAA lists no height tie (NAVD88) for the tide station at \(t.stationName), so its tides can't be compared with the ground here.")
         }
         if let rise = slr?.ft(by: 2050), let m = coastalMarginFt {
             let left = m - rise
@@ -237,6 +265,11 @@ struct SpotReport {
                 out.append(String(format: "NWS forecast: %.2f in of rain in the next 3 days (%d%% chance in the next 24 h).", r.next72In, r.chance24Pct))
             } else { quiet("NWS forecast: no meaningful rain in the next 3 days.") }
         }
+        if !unanswered.isEmpty {
+            out.insert("Couldn't check: \(unanswered.joined(separator: ", ")). " + (level == .unknown
+                       ? "Nothing else here points to a flood, but that isn't the same as low risk."
+                       : "The risk could be higher than shown."), at: level == .unknown || alerts.isEmpty ? 0 : 1)
+        }
         return out.filter { !calm.contains($0) } + out.filter { calm.contains($0) }
     }
 
@@ -246,7 +279,7 @@ struct SpotReport {
         if let near = drains.first(where: { !$0.0.deep_pit }), near.1 < 200 {
             let (d, m) = near
             let lead = rain72 >= 0.25 ? "Before the rain, check" : "Know"
-            out.append("\(lead) the storm drain \(Geo.walk(m)) \(Geo.compass(from: coordinate, to: d.coordinate)) \(d.ranked ? "(#\(d.rank) of 23,835 in the city)" : ""). If leaves cover the grate and it's safe, clear them; report blockages to 311.")
+            out.append("\(lead) the storm drain \(Geo.walk(m)) \(Geo.compass(from: coordinate, to: d.coordinate))\(d.ranked ? " (#\(d.rank) of 23,835 in the city)" : ""). If leaves cover the grate and it's safe, clear them; report blockages to 311.")
         }
         if let pit = drains.first(where: { $0.0.deep_pit }), pit.1 < 200 {
             let (d, m) = pit
@@ -409,6 +442,7 @@ struct SpotReport {
         return out
     }
 
+    /// Times are shown on the phone's clock.
     static let day: DateFormatter = { let d = DateFormatter(); d.dateFormat = "EEE MMM d, h:mm a"; return d }()
 
     /// The next 72 hours at this spot, one row per source.
@@ -464,24 +498,35 @@ struct SpotReport {
             }
         }
         o.reaches = !hits.isEmpty
-        o.headline = hits.isEmpty ? "Nothing in the forecast reaches this spot." : hits.joined(separator: "; ").prefix(1).uppercased() + hits.joined(separator: "; ").dropFirst() + "."
+        // Say "nothing reaches this spot" only when the forecasts behind it arrived.
+        let gaps = unanswered.filter { [Self.rainSource, Self.tideSource, Self.riverSource, Self.groundSource].contains($0) }
+        o.headline = hits.isEmpty ? (gaps.isEmpty ? "Nothing in the forecast reaches this spot."
+                                                  : "Nothing found so far, but these didn't answer: \(gaps.joined(separator: ", ")).") : hits.joined(separator: "; ").prefix(1).uppercased() + hits.joined(separator: "; ").dropFirst() + "."
         if o.rows.isEmpty { o.headline = "No forecasts answered for this spot." }
         return o
     }
 
     // MARK: building
 
+    static let tideSource = "NOAA tides", rainSource = "NWS rain forecast", riverSource = "NWS river gauges"
+    static let alertSource = "NWS alerts", femaSource = "FEMA flood zone", groundSource = "ground height"
+
+    /// A source's answer, and whether it answered at all.
+    private static func ask<T>(_ load: @escaping () async throws -> T?) async -> (value: T?, answered: Bool) {
+        do { return (try await load(), true) } catch { return (nil, false) }
+    }
+
     static func build(at c: CLLocationCoordinate2D) async -> SpotReport {
         var r = SpotReport(coordinate: c)
         r.inSF = Places.inSF(c)
         r.laIntel = LAFloodIntel.summary(at: c)
-        async let alerts = NWSAlerts.load(at: c)
+        async let alerts = ask { try await NWSAlerts.load(at: c) }
         async let ground = GroundElevation.load(c)
-        async let tide = try? TideOutlook.load(near: c)
+        async let tide = ask { try await TideOutlook.load(near: c) }
         async let rain = try? RainOutlook.load(c)
         async let label = placeName(c)
-        async let gauges = (try? RiverGauge.near(c)) ?? []
-        async let fema = FEMAZone.load(c)
+        async let gauges = ask { try await RiverGauge.near(c) }
+        async let fema = ask { try await FEMAZone.load(c) }
         async let frequency = RainFrequency.load(c)
         async let caMaps = CAFloodplains.load(c)
         async let surge = SurgeHazard.load(c)
@@ -495,7 +540,8 @@ struct SpotReport {
         }.value
         (r.grid, r.nearbyBowl, r.gridName, r.drains, r.flood311Near, r.lowSpot, r.inZone, r.layers, r.layerPOIs) = local
         r.ground = await ground
-        r.tide = await tide
+        let tideAnswer = await tide
+        r.tide = tideAnswer.value
         r.rain = await rain
         r.frequency = await frequency
         if let hours = r.rain?.hourlyNext24In {
@@ -522,9 +568,13 @@ struct SpotReport {
             r.rainEstimate = await Task.detached(priority: .userInitiated) { RainEstimate.make(c, forecast: hours, forecast72: h72, observed: past, frequency: f, lock: l, kingLock: kl) }.value
         }
         r.placeLabel = await label
-        r.alerts = await alerts
-        r.gauges = await gauges
-        r.fema = await fema
+        let alertAnswer = await alerts, gaugeAnswer = await gauges, femaAnswer = await fema
+        r.alerts = alertAnswer.value ?? []
+        r.gauges = gaugeAnswer.value ?? []
+        r.fema = femaAnswer.value
+        r.unanswered = [(Self.alertSource, alertAnswer.answered), (Self.rainSource, r.rain != nil), (Self.groundSource, r.ground != nil),
+                        (Self.tideSource, tideAnswer.answered), (Self.riverSource, gaugeAnswer.answered), (Self.femaSource, femaAnswer.answered)]
+            .filter { !$0.1 }.map(\.0)
         r.caMaps = await caMaps
         r.surge = await surge
         let gaugeList = r.gauges, stationID = r.tide?.stationID
@@ -562,8 +612,6 @@ struct SpotReport {
             }.value
         }
         if r.ground == nil { r.problems.append("Ground elevation unavailable (no network, and no offline grid here: download this region's pack).") }
-        if r.tide == nil, r.inSF { r.problems.append("NOAA tide data unavailable right now.") }
-        if r.rain == nil { r.problems.append("NWS rain forecast unavailable right now.") }
         r.pois = r.makePOIs()
         return r
     }

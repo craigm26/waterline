@@ -6,6 +6,7 @@ import ARKit
 @main
 struct WaterlineApp: App {
     @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var phase
     #if os(iOS)
     static let hasAR = ARWorldTrackingConfiguration.isSupported
     #else
@@ -25,6 +26,13 @@ struct WaterlineApp: App {
             RootShellView()
                 .environmentObject(model)
                 .task { model.start() }
+                .task(id: phase) {
+                    // Runs on return to the app, then each minute while it's open.
+                    while phase == .active, !Task.isCancelled {
+                        model.refreshIfStale()
+                        try? await Task.sleep(for: .seconds(60))
+                    }
+                }
         }
         #if os(visionOS)
         ImmersiveSpace(id: RoomFlood.spaceID) {
@@ -63,7 +71,15 @@ private struct RootShellView: View {
                         } label: {
                             Label("My location", systemImage: "location.fill")
                         }
-                        ForEach(AppModel.quickPlaces) { place in
+                        ForEach(model.saved) { place in
+                            Button {
+                                model.pin(place.coordinate)
+                            } label: {
+                                Label(place.name, systemImage: "bookmark.fill")
+                            }
+                            .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { model.forget(place) } }
+                        }
+                        ForEach(model.nearbyPlaces) { place in
                             Button {
                                 model.pin(place.coordinate)
                             } label: {

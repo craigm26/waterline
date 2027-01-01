@@ -323,7 +323,7 @@ struct CityMapView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let r = model.report, model.usingPin {
                 Text(r.placeLabel ?? "Pinned spot").font(.subheadline.bold())
-                Text(r.title).font(.headline).foregroundStyle(r.level == .high ? .red : r.level == .watch ? .orange : .green)
+                Text(r.title).font(.headline).foregroundStyle(r.level.tint)
                 if let f = r.findings.first { Text(f).font(.caption).lineLimit(3) }
                 HStack {
                     Button("Details") { model.tab = .here }.buttonStyle(.borderedProminent)

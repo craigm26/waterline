@@ -221,11 +221,15 @@ struct FEMAZone {
         let features: [F]?
     }
 
-    static func load(_ c: CLLocationCoordinate2D) async -> FEMAZone? {
+    /// nil means FEMA has no zone mapped here; a request that failed throws.
+    static func load(_ c: CLLocationCoordinate2D) async throws -> FEMAZone? {
         let q = String(format: "geometry=%.6f,%.6f&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=FLD_ZONE,ZONE_SUBTY,SFHA_TF,STATIC_BFE,V_DATUM&returnGeometry=false&f=json",
                        c.longitude, c.latitude)
         let url = URL(string: "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?" + q)!
-        guard let r: Resp = try? await Net.json(url), let a = r.features?.first?.attributes, let z = a.FLD_ZONE else { return nil }
+        let r: Resp = try await Net.json(url)
+        // ArcGIS reports its own errors with status 200 and no "features".
+        guard let features = r.features else { throw URLError(.badServerResponse) }
+        guard let a = features.first?.attributes, let z = a.FLD_ZONE else { return nil }
         return FEMAZone(zone: z, subtype: a.ZONE_SUBTY, inSFHA: a.SFHA_TF == "T",
                         bfe: a.STATIC_BFE.flatMap { $0 > -9000 ? $0 : nil }, bfeDatum: a.V_DATUM)
     }

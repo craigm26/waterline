@@ -42,15 +42,21 @@ struct TideOutlook {
     static let mdapi = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
     /// Nearest tidal station within `maxKm`, trying the next one if a station has no predictions.
+    /// nil means no station covers this spot; a request that failed throws, so the two never look alike.
     static func load(near c: CLLocationCoordinate2D, maxKm: Double = 60) async throws -> TideOutlook? {
         let list: StationList = try await Net.cachedJSON(URL(string: "\(mdapi)/stations.json?type=waterlevels")!,
                                                          cacheName: "coops-stations.json", maxAge: 7 * 86400)
         let near = list.stations.filter { $0.tidal ?? true }
             .map { ($0, Geo.distance(c, .init(latitude: $0.lat, longitude: $0.lng)) / 1000) }
             .filter { $0.1 <= maxKm }.sorted { $0.1 < $1.1 }
+        var failure: Error?
         for (s, km) in near.prefix(3) {
-            if let o = try? await outlook(s.id, s.name, km, .init(latitude: s.lat, longitude: s.lng)) { return o }
+            do { return try await outlook(s.id, s.name, km, .init(latitude: s.lat, longitude: s.lng)) }
+            catch let e as URLError where e.code == .cannotParseResponse || e.userInfo[Net.statusKey] as? Int == 400 {
+                continue   // CO-OPS answered: this station has no predictions
+            } catch { failure = error }
         }
+        if let failure { throw failure }
         return nil
     }
 
@@ -118,13 +124,34 @@ struct TideOutlook {
 enum Net {
     static let userAgent = "Waterline iOS (https://github.com/craigm26/waterline)"
 
+    static let statusKey = "WaterlineHTTPStatus"
+
     static func json<T: Decodable>(_ url: URL, accept: String = "application/json") async throws -> T {
+        #if DEBUG
+        // Simulator check of the "couldn't check" states: WL_FAIL="api.weather.gov,hazards.fema.gov".
+        if let fail = ProcessInfo.processInfo.environment["WL_FAIL"], let host = url.host,
+           fail.split(separator: ",").contains(where: { $0 == host }) { throw URLError(.notConnectedToInternet) }
+        #endif
         var r = URLRequest(url: url, timeoutInterval: 20)
         r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         r.setValue(accept, forHTTPHeaderField: "Accept")
-        let (data, resp) = try await URLSession.shared.data(for: r)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return try JSONDecoder().decode(T.self, from: data)
+        let request = r
+        func once() async throws -> T {
+            let (data, resp) = try await URLSession.shared.data(for: request)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw URLError(.badServerResponse, userInfo: [statusKey: status]) }
+            return try JSONDecoder().decode(T.self, from: data)
+        }
+        do { return try await once() }
+        catch let e as URLError {
+            #if DEBUG
+            NSLog("WL_NET %d %@ %@", e.code.rawValue, "\(e.userInfo[statusKey] ?? "-")", url.absoluteString)
+            #endif
+            // One more try for a dropped connection or a server hiccup. A timeout already cost 20 s.
+            guard e.code == .networkConnectionLost || (e.userInfo[statusKey] as? Int ?? 0) >= 500 else { throw e }
+            try await Task.sleep(for: .seconds(1))
+            return try await once()
+        }
     }
 
     /// The network's copy, falling back to the last one saved when offline. For a file that

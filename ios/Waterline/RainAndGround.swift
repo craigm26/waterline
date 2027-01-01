@@ -65,8 +65,10 @@ struct RainOutlook {
     }
 }
 
-/// Ground elevation where you stand. Online: USGS Elevation Point Query Service, which reads the
-/// best 3DEP DEM there (1 m lidar in SF). Offline in SF: the bundled 5 m grid.
+/// Ground elevation where you stand. Online: USGS 3DEP (1 m lidar in SF). Offline in SF: the
+/// bundled 5 m grid. Two USGS services read the same surface and the first answer wins: the point
+/// service (EPQS) took 6 to 30 s on Dec 31 2026 where the image service mostly took about 1. They agreed
+/// to 0.01 ft at four test spots.
 enum GroundElevation {
     struct Result { let navd88Ft: Double; let source: String }
 
@@ -81,16 +83,56 @@ enum GroundElevation {
         }
     }
 
-    /// 1 m pack (offline, exact) first, then USGS EPQS (online), then the bundled 5 m grid.
+    private struct Pixel: Decodable { let value: String? }
+
+    private static func epqs(_ c: CLLocationCoordinate2D) async -> Double? {
+        let url = URL(string: String(format: "https://epqs.nationalmap.gov/v1/json?x=%.6f&y=%.6f&wkid=4326&units=Feet&includeDate=false", c.longitude, c.latitude))!
+        guard let r: EPQS = try? await Net.json(url), let v = r.value, v > -1000 else { return nil }
+        return v
+    }
+
+    private static func imageServer(_ c: CLLocationCoordinate2D) async -> Double? {
+        var u = URLComponents(string: "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/identify")!
+        u.queryItems = [.init(name: "geometry", value: String(format: "{\"x\":%.6f,\"y\":%.6f,\"spatialReference\":{\"wkid\":4326}}", c.longitude, c.latitude)),
+                        .init(name: "geometryType", value: "esriGeometryPoint"), .init(name: "returnGeometry", value: "false"),
+                        .init(name: "returnCatalogItems", value: "false"), .init(name: "f", value: "json")]
+        // "NoData" outside the survey doesn't parse, so it stays nil.
+        guard let r: Pixel = try? await Net.json(u.url!), let m = r.value.flatMap(Double.init), m > -300, m < 7000 else { return nil }
+        return Geo.feet(m)
+    }
+
+    /// The ground doesn't move, so a spot's height is kept once it's known.
+    private actor Known {
+        static let shared = Known()
+        private let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ground-heights.json")
+        private lazy var ft: [String: Double] = (try? JSONDecoder().decode([String: Double].self, from: Data(contentsOf: file))) ?? [:]
+        func get(_ k: String) -> Double? { ft[k] }
+        func set(_ k: String, _ v: Double) {
+            if ft.count > 500 { ft.removeAll() }
+            ft[k] = v
+            try? JSONEncoder().encode(ft).write(to: file)
+        }
+    }
+
+    private static func online(_ c: CLLocationCoordinate2D) async -> Double? {
+        let key = String(format: "%.5f,%.5f", c.latitude, c.longitude)
+        if let v = await Known.shared.get(key) { return v }
+        let v = await withTaskGroup(of: Double?.self) { g -> Double? in
+            g.addTask { await imageServer(c) }
+            g.addTask { await epqs(c) }
+            for await v in g { if let v { g.cancelAll(); return v } }
+            return nil
+        }
+        if let v { await Known.shared.set(key, v) }
+        return v
+    }
+
+    /// 1 m pack (offline, exact) first, then USGS online, then the bundled 5 m grid.
     static func load(_ c: CLLocationCoordinate2D) async -> Result? {
         if let v = await Task.detached(priority: .userInitiated, operation: { Ground1m.ground(c) }).value {
             return Result(navd88Ft: v, source: "USGS 3DEP 1 m lidar, downloaded pack (offline)")
         }
-        let url = URL(string: String(format: "https://epqs.nationalmap.gov/v1/json?x=%.6f&y=%.6f&wkid=4326&units=Feet&includeDate=false",
-                                     c.longitude, c.latitude))!
-        if let r: EPQS = try? await Net.json(url), let v = r.value, v > -1000 {
-            return Result(navd88Ft: v, source: "USGS 3DEP (EPQS), ft NAVD88")
-        }
+        if let v = await online(c) { return Result(navd88Ft: v, source: "USGS 3DEP, ft NAVD88") }
         if let g = ElevationGrid.covering(c), let s = g.sample(c) {
             return Result(navd88Ft: s.groundNAVD88Ft, source: "USGS 3DEP, \(Int(g.resolutionM)) m \(g.name) grid (offline)")
         }

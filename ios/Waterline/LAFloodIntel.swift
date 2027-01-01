@@ -308,54 +308,43 @@ enum NWSAlerts {
         return plain.date(from: s)
     }
 
-    /// Fetch live active NWS alerts at a US coordinate. Returns `[]` cleanly on offline/error;
-    /// never fabricates alerts.
-    static func load(at c: CLLocationCoordinate2D) async -> [NWSAlert] {
-        guard let url = URL(string: String(format: "https://api.weather.gov/alerts/active?point=%.4f,%.4f", c.latitude, c.longitude)) else {
-            return []
+    /// Live active NWS alerts at a US coordinate. An empty list means NWS has none; a request that
+    /// failed throws, because "no answer" must never read as "no alerts".
+    static func load(at c: CLLocationCoordinate2D) async throws -> [NWSAlert] {
+        let url = URL(string: String(format: "https://api.weather.gov/alerts/active?point=%.4f,%.4f", c.latitude, c.longitude))!
+        let feed: Feed = try await Net.json(url, accept: "application/geo+json")
+        let now = Date()
+        var seen = Set<String>()
+        let parsed: [NWSAlert] = feed.features.compactMap { f in
+            let p = f.properties
+            guard let event = p.event, !event.isEmpty else { return nil }
+            if let status = p.status, status.lowercased() != "actual" { return nil }
+            if let msg = p.messageType, msg.lowercased() == "cancel" { return nil }
+            let expires = parseISO(p.expires)
+            let ends = parseISO(p.ends)
+            if let end = ends ?? expires, end < now { return nil }
+            let alertID = p.id ?? f.id ?? "\(event)-\(p.expires ?? "")"
+            guard seen.insert(alertID).inserted else { return nil }
+            return NWSAlert(
+                id: alertID,
+                event: event,
+                severity: p.severity ?? "Unknown",
+                urgency: p.urgency ?? "",
+                certainty: p.certainty ?? "",
+                headline: p.headline,
+                description: p.description,
+                instruction: p.instruction,
+                areaDesc: p.areaDesc,
+                senderName: p.senderName,
+                effective: parseISO(p.effective),
+                expires: expires,
+                ends: ends
+            )
         }
-        var req = URLRequest(url: url, timeoutInterval: 15)
-        req.setValue(Net.userAgent, forHTTPHeaderField: "User-Agent")
-        req.setValue("application/geo+json", forHTTPHeaderField: "Accept")
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-            let feed = try JSONDecoder().decode(Feed.self, from: data)
-            let now = Date()
-            var seen = Set<String>()
-            let parsed: [NWSAlert] = feed.features.compactMap { f in
-                let p = f.properties
-                guard let event = p.event, !event.isEmpty else { return nil }
-                if let status = p.status, status.lowercased() != "actual" { return nil }
-                if let msg = p.messageType, msg.lowercased() == "cancel" { return nil }
-                let expires = parseISO(p.expires)
-                let ends = parseISO(p.ends)
-                if let end = ends ?? expires, end < now { return nil }
-                let alertID = p.id ?? f.id ?? "\(event)-\(p.expires ?? "")"
-                guard seen.insert(alertID).inserted else { return nil }
-                return NWSAlert(
-                    id: alertID,
-                    event: event,
-                    severity: p.severity ?? "Unknown",
-                    urgency: p.urgency ?? "",
-                    certainty: p.certainty ?? "",
-                    headline: p.headline,
-                    description: p.description,
-                    instruction: p.instruction,
-                    areaDesc: p.areaDesc,
-                    senderName: p.senderName,
-                    effective: parseISO(p.effective),
-                    expires: expires,
-                    ends: ends
-                )
-            }
-            return parsed.sorted { a, b in
-                if a.severityRank != b.severityRank { return a.severityRank > b.severityRank }
-                if a.isFloodRelated != b.isFloodRelated { return a.isFloodRelated && !b.isFloodRelated }
-                return (a.effectiveEnd ?? .distantFuture) < (b.effectiveEnd ?? .distantFuture)
-            }
-        } catch {
-            return []
+        return parsed.sorted { a, b in
+            if a.severityRank != b.severityRank { return a.severityRank > b.severityRank }
+            if a.isFloodRelated != b.isFloodRelated { return a.isFloodRelated && !b.isFloodRelated }
+            return (a.effectiveEnd ?? .distantFuture) < (b.effectiveEnd ?? .distantFuture)
         }
     }
 }
